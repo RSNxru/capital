@@ -1,39 +1,140 @@
 @import "tailwindcss";
 
-/* Café palette — provisional — finalized in the design-system plan */
+/*
+ * CAPITAL design tokens — café palette on the DESIGN.md structure.
+ *
+ * Structure (type scale, radii 18/24/10/6, 3-tone surface stack, layered
+ * subtle shadow) comes from DESIGN.md; only the colors are re-skinned.
+ *
+ * Two token layers:
+ *  1. Brand palette (static):  marfil, arena, crema, espresso, cafe, cafe-soft
+ *  2. Semantic roles (theme-aware, flip under `.dark`):
+ *     canvas, surface-alt, paper, ink, ink-soft, mid, hairline, ember, primary
+ *
+ * Prefer semantic roles in components; use brand names only for fixed
+ * surfaces (e.g. the always-dark header).
+ *
+ * Contrast (WCAG 2.x), measured:
+ *   light  espresso on marfil/arena/crema : 14.7 / 15.5 / 16.7
+ *   light  cafe     on marfil/arena/crema : 12.6 / 13.3 / 14.3
+ *   light  cafe-soft on marfil/arena/crema: 3.5 / 3.7 / 4.0  -> FAILS AA for
+ *          body text (needs 4.5). Use only for large text (>=3:1), icons,
+ *          decorative marks. Muted body text uses `mid` (#6B5D4D): 5.4/5.7/6.2.
+ *   light  ember on marfil/arena/crema    : 4.9 / 5.2 / 5.6
+ *   dark   marfil on canvas/alt/paper     : 14.7 / 13.5 / 12.2
+ *   dark   mid (#B3A493) on canvas/alt/paper: 7.1 / 6.5 / 5.9
+ *   dark   ember (#EF7566) on canvas/alt/paper: 6.1 / 5.6 / 5.0
+ */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --color-marfil: #FAF7F2; /* bg light */
-  --color-arena: #E8DFD3;
-  --color-cafe: #6F4E37;
-  --color-espresso: #3B2A20;
-  --color-ink: #1A1512;
-  --color-ember: #B3261E; /* destructive */
-
-  --background: var(--color-marfil);
-  --foreground: var(--color-ink);
+  --cap-canvas: #f2ece2; /* marfil */
+  --cap-surface-alt: #f7f2ea; /* arena */
+  --cap-paper: #fdfbf7; /* crema */
+  --cap-ink: #221913; /* espresso */
+  --cap-ink-soft: #33251b; /* cafe — primary fill */
+  --cap-mid: #6b5d4d; /* AA muted text (cafe-soft darkened) */
+  --cap-hairline: #e6ddd0;
+  --cap-ember: #c22a1c;
+  --cap-primary: #33251b;
+  --cap-primary-foreground: #f2ece2;
+  --cap-shadow-edge: rgba(34, 25, 19, 0.05);
+  --cap-shadow-ink: rgba(34, 25, 19, 0.1);
+  color-scheme: light;
 }
 
+.dark {
+  --cap-canvas: #221913; /* espresso */
+  --cap-surface-alt: #2b2019;
+  --cap-paper: #34281f;
+  --cap-ink: #f2ece2; /* marfil */
+  --cap-ink-soft: #d9c5ae;
+  --cap-mid: #b3a493;
+  --cap-hairline: #43362b;
+  --cap-ember: #ef7566;
+  --cap-primary: #d9c5ae; /* lighter café */
+  --cap-primary-foreground: #221913;
+  --cap-shadow-edge: rgba(242, 236, 226, 0.06);
+  --cap-shadow-ink: rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+@theme {
+  /* Brand palette (static) */
+  --color-marfil: #f2ece2;
+  --color-arena: #f7f2ea;
+  --color-crema: #fdfbf7;
+  --color-espresso: #221913;
+  --color-cafe: #33251b;
+  --color-cafe-soft: #897a68;
+
+  /* Typography */
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --text-caption: 12px;
+  --text-caption--line-height: 1.33;
+  --text-caption--letter-spacing: 0.6px;
+  --text-body: 14px;
+  --text-body--line-height: 1.43;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 1.5;
+  --text-subheading: 18px;
+  --text-subheading--line-height: 1.56;
+  --text-heading-sm: 24px;
+  --text-heading-sm--line-height: 1.33;
+  --text-heading-sm--letter-spacing: -0.6px;
+  --text-heading: 30px;
+  --text-heading--line-height: 1.2;
+  --text-heading--letter-spacing: -0.75px;
+  --text-heading-lg: 36px;
+  --text-heading-lg--line-height: 1.11;
+  --text-heading-lg--letter-spacing: -0.9px;
+  --text-display: 48px;
+  --text-display--line-height: 1.1;
+  --text-display--letter-spacing: -2.4px;
+
+  /* Radii: 18 interactive / 24 container / 10 nested / 6 small */
+  --radius-interactive: 18px;
+  --radius-container: 24px;
+  --radius-nested: 10px;
+  --radius-small: 6px;
+
+  /* Spacing: 4px base unit (Tailwind default --spacing scale) */
+  --spacing: 4px;
+  --container-page: 1280px;
+}
+
+/* Theme-aware semantic roles: resolved at runtime so `.dark` flips them. */
 @theme inline {
-  --color-marfil: #FAF7F2;
-  --color-arena: #E8DFD3;
-  --color-cafe: #6F4E37;
-  --color-espresso: #3B2A20;
-  --color-ink: #1A1512;
-  --color-ember: #B3261E;
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-canvas: var(--cap-canvas);
+  --color-surface-alt: var(--cap-surface-alt);
+  --color-paper: var(--cap-paper);
+  --color-ink: var(--cap-ink);
+  --color-ink-soft: var(--cap-ink-soft);
+  --color-mid: var(--cap-mid);
+  --color-hairline: var(--cap-hairline);
+  --color-ember: var(--cap-ember);
+  --color-primary: var(--cap-primary);
+  --color-primary-foreground: var(--cap-primary-foreground);
+
+  /* DESIGN.md card elevation: 1px hairline + 1px + 2px layers */
+  --shadow-subtle:
+    0 0 0 1px var(--cap-shadow-edge), 0 1px 3px 0 var(--cap-shadow-ink),
+    0 1px 2px -1px var(--cap-shadow-ink);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: var(--color-espresso);
-    --foreground: var(--color-marfil);
+@utility money {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+@layer base {
+  body {
+    background: var(--cap-canvas);
+    color: var(--cap-ink);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01" 1, "cv11" 1;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
 }
