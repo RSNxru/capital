@@ -1,6 +1,11 @@
 -- CAPITAL base schema. RLS deny-by-default, owner-only (owner_id = auth.uid()).
 -- Money columns are BIGINT (CLP, integer pesos). Timestamps are timestamptz.
 
+-- Deny by default for FUTURE tables too: new tables in public get no anon/authenticated
+-- privileges unless a migration grants them explicitly.
+alter default privileges in schema public revoke all on tables from anon;
+alter default privileges in schema public revoke all on tables from authenticated;
+
 create table public.owner_profile (
   owner_id uuid primary key references auth.users (id) on delete cascade,
   display_name text,
