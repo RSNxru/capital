@@ -55,12 +55,26 @@ async function loadSession(): Promise<{ session: Session | null; aal: string | n
   return { session: validated, aal: aalData?.currentLevel ?? null }
 }
 
+/**
+ * Un no-dueño con sesión válida se cierra (revoca el token en Auth). En un Server Component las
+ * cookies son de solo lectura, pero revocar el token las invalida; el proxy también las limpia.
+ */
+async function signOutQuietly(): Promise<void> {
+  try {
+    const supabase = await createServerClient()
+    await supabase.auth.signOut()
+  } catch {
+    // best-effort: la redirección a /login ocurre igual
+  }
+}
+
 /** Exige sesión autenticada del dueño. Redirige a /login si no. */
 export async function requireOwner(): Promise<Session> {
   const { session } = await loadSession()
   try {
     assertOwner(session)
-  } catch {
+  } catch (e) {
+    if (e instanceof GuardError && e.code === 'not_owner') await signOutQuietly()
     redirect(LOGIN_PATH)
   }
   return session
@@ -72,6 +86,7 @@ export async function requireAAL2(): Promise<Session> {
   try {
     assertAAL2(loaded)
   } catch (e) {
+    if (e instanceof GuardError && e.code === 'not_owner') await signOutQuietly()
     redirect(e instanceof GuardError && e.code === 'needs_aal2' ? VERIFY_PATH : LOGIN_PATH)
   }
   return loaded.session
