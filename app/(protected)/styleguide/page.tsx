@@ -1,5 +1,9 @@
 import { notFound } from 'next/navigation'
 import { ThemeScope } from './theme-scope'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardHeader, CardFooter } from '@/components/ui/card'
 
 const surfaces = [
   ['canvas', 'bg-canvas', 'Nivel 0 · fondo de página (marfil)'],
@@ -94,12 +98,37 @@ export default function StyleguidePage() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-heading-sm font-semibold">Controles</h2>
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded-interactive bg-primary px-4 py-2 text-body font-medium text-primary-foreground">Primario</span>
-          <span className="rounded-interactive bg-surface-alt px-4 py-2 text-body font-medium">Secundario</span>
-          <span className="rounded-interactive border border-hairline px-4 py-2 text-body font-medium">Contorno</span>
-          <span className="rounded-interactive px-4 py-2 text-body font-medium text-ember">Destructivo</span>
+        <h2 className="mb-4 text-heading-sm font-semibold">Componentes base</h2>
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <Button>Primario</Button>
+            <Button variant="ghost">Secundario</Button>
+            <Button variant="outline">Contorno</Button>
+            <Button variant="destructive">Eliminar</Button>
+            <Button size="compact">Compacto</Button>
+            <Button disabled>Deshabilitado</Button>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Badge variant="solid">Sólido</Badge>
+            <Badge variant="soft">Suave</Badge>
+            <Badge variant="outline">Contorno</Badge>
+          </div>
+          <div className="max-w-sm">
+            <Input aria-label="Monto" placeholder="Monto en CLP" />
+          </div>
+          <Card className="max-w-md p-0">
+            <CardHeader>
+              <h3 className="text-subheading font-semibold">Tarjeta</h3>
+              <p className="text-body text-mid">Superficie crema, radio 24, borde hairline.</p>
+            </CardHeader>
+            <div className="px-5 pb-2">
+              <Input aria-label="Nombre" placeholder="Nombre de la cuenta" />
+            </div>
+            <CardFooter className="flex gap-3">
+              <Button variant="ghost">Cancelar</Button>
+              <Button>Guardar</Button>
+            </CardFooter>
+          </Card>
         </div>
       </section>
     </ThemeScope>

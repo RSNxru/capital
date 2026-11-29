@@ -101,8 +101,8 @@
   --radius-nested: 10px;
   --radius-small: 6px;
 
-  /* Spacing: 4px base unit (Tailwind default --spacing scale) */
-  --spacing: 4px;
+  /* Spacing: 4px base unit at default root; rem so it follows user font size */
+  --spacing: 0.25rem;
   --container-page: 1280px;
 }
 
