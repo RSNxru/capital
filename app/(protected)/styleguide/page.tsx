@@ -4,6 +4,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardHeader, CardFooter } from '@/components/ui/card'
+import { MoneyAmount } from '@/components/finance/MoneyAmount'
+import { StatBlock } from '@/components/finance/StatBlock'
+import { DeltaIndicator } from '@/components/finance/DeltaIndicator'
+import { AccountCard } from '@/components/finance/AccountCard'
+import { CategoryTag } from '@/components/finance/CategoryTag'
+import { ProgressMeter } from '@/components/finance/ProgressMeter'
 
 const surfaces = [
   ['canvas', 'bg-canvas', 'Nivel 0 · fondo de página (marfil)'],
@@ -129,6 +135,30 @@ export default function StyleguidePage() {
               <Button>Guardar</Button>
             </CardFooter>
           </Card>
+        </div>
+      </section>
+      <section className="mt-12">
+        <h2 className="mb-1 text-heading-sm font-semibold">Componentes financieros</h2>
+        <p className="mb-4 text-caption text-mid">Valores de ejemplo, no son datos reales.</p>
+        <div className="space-y-6">
+          <div className="flex flex-wrap gap-10">
+            <StatBlock size="lg" label="Saldo total (ejemplo)" value={<MoneyAmount pesos={1234567} />} delta={<DeltaIndicator value={4} suffix="%" />} />
+            <StatBlock label="Gasto del mes (ejemplo)" value={<MoneyAmount pesos={-320000} />} delta={<DeltaIndicator value={-12} suffix="%" />} />
+          </div>
+          <div className="flex flex-wrap gap-6 text-body-lg">
+            <MoneyAmount pesos={45000} sign="always" />
+            <MoneyAmount pesos={-45000} />
+            <MoneyAmount pesos={45000} muted />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <CategoryTag dot>Alimentación</CategoryTag>
+            <CategoryTag>Transporte</CategoryTag>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AccountCard name="Cuenta ejemplo" type="Corriente" institution="Banco de ejemplo" balancePesos={850000} />
+            <AccountCard name="Tarjeta ejemplo" type="Crédito" balancePesos={-210000} />
+          </div>
+          <ProgressMeter className="max-w-md" label="Presupuesto de ejemplo" valuePesos={180000} targetPesos={300000} />
         </div>
       </section>
     </ThemeScope>
