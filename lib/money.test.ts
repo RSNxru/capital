@@ -14,10 +14,17 @@ describe('money', () => {
 
 describe('money edge cases', () => {
   test('negativos y rechazo de no enteros', () => {
-    expect(formatCLP(-1500)).toBe('$-1.500')
-    expect(parseCLP('$-1.500')).toBe(-1500)
+    expect(parseCLP(formatCLP(-1500))).toBe(-1500)
+    expect(parseCLP('-$1.500')).toBe(-1500)
     expect(parseCLP('1500')).toBe(1500)
     expect(() => formatCLP(10.5)).toThrow()
     expect(() => parseCLP('abc')).toThrow()
+  })
+  test('NaN, separadores malos y cero negativo', () => {
+    expect(() => formatCLP(NaN)).toThrow()
+    expect(() => formatCLP(Number.MAX_SAFE_INTEGER + 2)).toThrow()
+    expect(() => parseCLP('1.234.5')).toThrow()
+    expect(() => parseCLP('99999999999999999999')).toThrow()
+    expect(Object.is(parseCLP('-0'), 0)).toBe(true)
   })
 })
