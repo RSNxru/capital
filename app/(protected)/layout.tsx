@@ -1,21 +1,18 @@
-import Link from 'next/link'
 import { requireAAL2 } from '@/lib/auth/guards'
+import { Sidebar } from '@/components/shell/sidebar'
+import { TopBar } from '@/components/shell/topbar'
 import { logoutAction } from './actions'
 
 export default async function ProtectedLayout({ children }: { children: React.ReactNode }) {
-  await requireAAL2()
+  const session = await requireAAL2()
+  const ownerEmail = session.user.email ?? ''
   return (
-    <div className="flex min-h-screen flex-col bg-marfil text-ink">
-      <header className="flex items-center justify-between border-b border-arena bg-espresso px-6 py-3 text-marfil">
-        <Link href="/" className="text-lg font-semibold tracking-wide">CAPITAL</Link>
-        <nav className="flex items-center gap-4 text-sm">
-          <Link href="/security/mfa" className="hover:underline">Seguridad</Link>
-          <form action={logoutAction}>
-            <button type="submit" className="rounded border border-arena px-3 py-1 hover:bg-cafe">Salir</button>
-          </form>
-        </nav>
-      </header>
-      <main className="mx-auto w-full max-w-4xl flex-1 p-6">{children}</main>
+    <div className="flex min-h-screen bg-canvas text-ink">
+      <Sidebar ownerEmail={ownerEmail} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar ownerEmail={ownerEmail} logout={logoutAction} />
+        <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-6">{children}</main>
+      </div>
     </div>
   )
 }
