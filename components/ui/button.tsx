@@ -15,7 +15,7 @@ export const buttonVariants = cva(
         primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
         ghost: 'bg-surface-alt text-ink hover:bg-hairline',
         outline: 'border border-hairline bg-transparent text-ink hover:bg-surface-alt',
-        destructive: 'bg-ember text-canvas hover:bg-ember/90',
+        destructive: 'bg-ember-solid text-ember-foreground hover:bg-ember-solid/90',
       },
       size: {
         compact: 'h-9 px-3',

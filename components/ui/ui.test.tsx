@@ -23,7 +23,7 @@ describe('Button', () => {
       primary: 'bg-primary',
       ghost: 'bg-surface-alt',
       outline: 'border-hairline',
-      destructive: 'bg-ember',
+      destructive: 'bg-ember-solid',
     } as const
     for (const [variant, cls] of Object.entries(expected)) {
       render(<Button variant={variant as keyof typeof expected}>{variant}</Button>)
@@ -37,7 +37,8 @@ describe('Button', () => {
         <Button variant="primary">Ok</Button>
       </>,
     )
-    expect(screen.getByText('Eliminar').className).toContain('bg-ember')
+    expect(screen.getByText('Eliminar').className).toContain('bg-ember-solid')
+    expect(screen.getByText('Eliminar').className).toContain('text-ember-foreground')
     expect(screen.getByText('Ok').className).not.toContain('ember')
   })
   it('has a visible keyboard focus ring and is focusable by Tab', async () => {

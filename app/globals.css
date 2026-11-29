@@ -68,6 +68,9 @@
   --color-espresso: #221913;
   --color-cafe: #33251b;
   --color-cafe-soft: #897a68;
+  /* Destructive fill + text: FIXED in both themes (crema on #C22A1C = 5.58:1) */
+  --color-ember-solid: #c22a1c;
+  --color-ember-foreground: #fdfbf7;
 
   /* Typography */
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
