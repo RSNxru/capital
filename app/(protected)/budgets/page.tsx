@@ -1,5 +1,11 @@
-import { PlaceholderPage } from '@/components/shell/placeholder'
+import { EmptyState } from '@/components/states/EmptyState'
 
 export default function Page() {
-  return <PlaceholderPage title="Presupuestos" />
+  return (
+    <EmptyState
+      headingAs="h1"
+      title="Aún no hay presupuestos"
+      message="Crea un presupuesto para saber cuánto puedes gastar en cada categoría."
+    />
+  )
 }

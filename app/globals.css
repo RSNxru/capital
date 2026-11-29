@@ -141,3 +141,16 @@
     font-feature-settings: "ss01" 1, "cv11" 1;
   }
 }
+
+/* Discreet loading shimmer (states/Skeleton). Disabled for reduced-motion. */
+@keyframes cap-shimmer {
+  0% { opacity: 1; }
+  50% { opacity: 0.55; }
+  100% { opacity: 1; }
+}
+.cap-shimmer {
+  animation: cap-shimmer 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cap-shimmer { animation: none; }
+}

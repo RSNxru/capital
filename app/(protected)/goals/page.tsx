@@ -1,5 +1,11 @@
-import { PlaceholderPage } from '@/components/shell/placeholder'
+import { EmptyState } from '@/components/states/EmptyState'
 
 export default function Page() {
-  return <PlaceholderPage title="Metas" />
+  return (
+    <EmptyState
+      headingAs="h1"
+      title="Aún no hay metas"
+      message="Define una meta de ahorro y sigue tu avance mes a mes."
+    />
+  )
 }

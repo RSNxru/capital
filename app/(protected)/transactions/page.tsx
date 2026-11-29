@@ -1,5 +1,11 @@
-import { PlaceholderPage } from '@/components/shell/placeholder'
+import { EmptyState } from '@/components/states/EmptyState'
 
 export default function Page() {
-  return <PlaceholderPage title="Movimientos" />
+  return (
+    <EmptyState
+      headingAs="h1"
+      title="Aún no hay movimientos"
+      message="Registra tu primer ingreso o gasto para empezar."
+    />
+  )
 }
