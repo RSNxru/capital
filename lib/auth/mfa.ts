@@ -31,22 +31,15 @@ export async function verifyTotp(code: string): Promise<void> {
 
 /**
  * Genera 10 codigos de respaldo nuevos. Devuelve el texto plano UNA sola vez; solo se guardan hashes.
- * Invalida (used_at) los codigos previos sin usar.
+ * Invalida los previos e inserta los nuevos en UNA transaccion (RPC SECURITY INVOKER: RLS + AAL2 aplican).
  */
 export async function generateBackupCodes(): Promise<string[]> {
   const supabase = await createServerClient()
   const codes = generateBackupCodeList()
-
-  const { error: invErr } = await supabase
-    .from('mfa_backup_codes')
-    .update({ used_at: new Date().toISOString() })
-    .is('used_at', null)
-  if (invErr) throw new Error('No se pudieron invalidar los codigos previos')
-
-  const { error } = await supabase
-    .from('mfa_backup_codes')
-    .insert(codes.map((c) => ({ code_hash: hashBackupCode(c) })))
-  if (error) throw new Error('No se pudieron guardar los codigos de respaldo')
+  const { error } = await supabase.rpc('regenerate_mfa_backup_codes', {
+    p_hashes: codes.map((c) => hashBackupCode(c)),
+  })
+  if (error) throw new Error('No se pudieron regenerar los codigos de respaldo')
   return codes
 }
 
@@ -62,6 +55,10 @@ export async function redeemBackupCode(code: string): Promise<boolean> {
     .eq('code_hash', hashBackupCode(code))
     .is('used_at', null)
     .select('id')
-  if (error) return false
+  if (error) {
+    // Permiso/RLS denegado: se trata como codigo invalido. Cualquier otro error (caida de BD) se propaga.
+    if (error.code === '42501') return false
+    throw new Error(`Error de base de datos al canjear codigo de respaldo (${error.code ?? 'desconocido'})`)
+  }
   return data?.length === 1
 }
