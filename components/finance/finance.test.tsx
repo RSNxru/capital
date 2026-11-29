@@ -19,8 +19,11 @@ describe('MoneyAmount', () => {
   })
   it('marks negatives with ember and a textual minus', () => {
     render(<MoneyAmount pesos={-5000} />)
-    const el = screen.getByText('$-5.000')
+    const el = screen.getByText('$5.000')
     expect(el.className).toContain('text-ember')
+    expect(el.textContent).toContain('−')
+    expect(el.textContent).toContain('menos')
+    expect(el.textContent).not.toContain('$-')
   })
   it('sign=always adds + to positives; none drops the sign', () => {
     render(<MoneyAmount pesos={2500} sign="always" />)
@@ -79,7 +82,7 @@ describe('StatBlock / AccountCard / CategoryTag', () => {
     render(<AccountCard name="Cuenta" type="Corriente" institution="Banco" balancePesos={-1500} />)
     expect(screen.getByText('Cuenta')).toBeTruthy()
     expect(screen.getByText('Corriente · Banco')).toBeTruthy()
-    expect(screen.getByText('$-1.500')).toBeTruthy()
+    expect(screen.getByText('$1.500').textContent).toContain('−')
   })
   it('CategoryTag is a soft badge with optional dot', () => {
     const { container } = render(<CategoryTag dot>Comida</CategoryTag>)
