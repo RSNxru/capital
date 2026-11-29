@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+build/
+next-env.d.ts
+
+# Environment (never commit secrets)
+.env
+.env*.local
+.env.local
+!.env.example
+
+# Supabase
+supabase/.temp/
+supabase/.branches/
+
+# SDD / worktrees scratch
+.superpowers/
+.worktrees/
+
+# Test / build artifacts
+coverage/
+playwright-report/
+test-results/
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vercel
+.idea/
+.vscode/
