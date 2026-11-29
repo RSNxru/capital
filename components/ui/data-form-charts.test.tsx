@@ -1,23 +1,21 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, screen, cleanup, within } from '@testing-library/react'
+import { render, screen, cleanup, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { z } from 'zod'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, moneyColumn } from './data-table'
-import { Form, Field } from './form'
+import { Form, Field, SubmitButton } from './form'
 import { Select } from './select'
 import { BarChartCard } from '@/components/charts/BarChartCard'
 import { TrendChart } from '@/components/charts/TrendChart'
+import { useChartTokens } from '@/components/charts/use-chart-tokens'
+import { useRef } from 'react'
+import { act } from '@testing-library/react'
 
 afterEach(cleanup)
 
-class RO {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
-}
-vi.stubGlobal('ResizeObserver', RO)
+// jsdom has no ResizeObserver: Recharts then keeps ResponsiveContainer's initialDimension (set by the wrappers), so the SVG renders.
 
 type Row = { name: string; amount: number }
 const columns: ColumnDef<Row>[] = [{ accessorKey: 'name', header: 'Nombre' }, moneyColumn<Row>('amount', 'Monto')]
@@ -63,15 +61,84 @@ describe('charts', () => {
     { mes: 'Ene', total: 1000 },
     { mes: 'Feb', total: 2000 },
   ]
-  it('BarChartCard renders without crashing', () => {
+  it('BarChartCard renders an svg', async () => {
     render(<BarChartCard title="Gasto (ejemplo)" data={series} xKey="mes" yKey="total" />)
-    expect(screen.getByRole('img', { name: 'Gasto (ejemplo)' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('img', { name: /Gasto \(ejemplo\)/ }).querySelector('svg.recharts-surface')).toBeTruthy())
   })
-  it('TrendChart renders (line and area) without crashing', () => {
+  it('TrendChart renders an svg (line and area)', async () => {
     render(<TrendChart title="Tendencia (ejemplo)" data={series} xKey="mes" yKey="total" />)
     render(<TrendChart title="Área (ejemplo)" area data={series} xKey="mes" yKey="total" />)
-    expect(screen.getByRole('img', { name: 'Tendencia (ejemplo)' })).toBeTruthy()
-    expect(screen.getByRole('img', { name: 'Área (ejemplo)' })).toBeTruthy()
+    await waitFor(() => expect(screen.getByRole('img', { name: /Tendencia \(ejemplo\)/ }).querySelector('svg.recharts-surface')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('img', { name: /Área \(ejemplo\)/ }).querySelector('svg.recharts-surface')).toBeTruthy())
+  })
+})
+
+function Probe() {
+  const ref = useRef<HTMLDivElement>(null)
+  const t = useChartTokens(ref)
+  return <div ref={ref} data-testid="probe" data-mid={t.mid} data-ink={t.ink} />
+}
+
+describe('useChartTokens', () => {
+  it('resolves --cap-* variables and updates when the theme scope changes', async () => {
+    const { container } = render(
+      <div id="scope" style={{ ['--cap-mid' as string]: '#111111' }}>
+        <Probe />
+      </div>,
+    )
+    const scope = container.querySelector('#scope') as HTMLElement
+    const probe = screen.getByTestId('probe')
+    expect(probe.dataset.mid).toBe('#111111')
+    await act(async () => {
+      scope.style.setProperty('--cap-mid', '#222222')
+      scope.classList.add('dark')
+      await Promise.resolve()
+    })
+    expect(probe.dataset.mid).toBe('#222222')
+  })
+
+  it('falls back to the dark token set under .dark when variables are absent', async () => {
+    render(
+      <div className="dark">
+        <Probe />
+      </div>,
+    )
+    expect(screen.getByTestId('probe').dataset.ink).toBe('#F2ECE2')
+  })
+})
+
+describe('Form extras', () => {
+  it('uses Spanish default Zod messages, marks required selects, focuses first invalid in DOM order', async () => {
+    const user = userEvent.setup()
+    const s = z.object({ b: z.string().min(1), a: z.string().min(1) })
+    render(
+      <Form schema={s} initialValues={{ a: '', b: '' }} onSubmit={() => {}}>
+        <Field name="a" label="A" required>{(c) => <Select {...c}><option value="">-</option></Select>}</Field>
+        <Field name="b" label="B" />
+        <button type="submit">Ir</button>
+      </Form>,
+    )
+    expect(screen.getByLabelText(/^A/).getAttribute('aria-required')).toBe('true')
+    await user.click(screen.getByRole('button', { name: 'Ir' }))
+    expect(screen.getAllByRole('alert')[0].textContent).toMatch(/Demasiado pequeño|inválida|Entrada/)
+    await new Promise((r) => requestAnimationFrame(() => r(null)))
+    expect(document.activeElement).toBe(screen.getByLabelText(/^A/))
+  })
+
+  it('ignores a second submit while async onSubmit is pending', async () => {
+    const user = userEvent.setup()
+    let release: () => void = () => {}
+    const onSubmit = vi.fn(() => new Promise<void>((r) => { release = r }))
+    render(
+      <Form schema={z.object({ x: z.string() })} initialValues={{ x: 'ok' }} onSubmit={onSubmit}>
+        <Field name="x" label="X" />
+        <SubmitButton>Enviar</SubmitButton>
+      </Form>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    await user.click(screen.getByRole('button', { name: 'Enviar' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    await act(async () => release())
   })
 })
 
@@ -104,6 +171,7 @@ describe('Form', () => {
     expect(alert.textContent).toBe('Escribe el nombre de la cuenta.')
     expect(input.getAttribute('aria-invalid')).toBe('true')
     expect(input.getAttribute('aria-describedby')).toContain(alert.id)
+    await new Promise((r) => requestAnimationFrame(() => r(null)))
     expect(document.activeElement).toBe(input)
     expect(onSubmit).not.toHaveBeenCalled()
   })

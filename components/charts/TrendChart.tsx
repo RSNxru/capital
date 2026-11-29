@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/card'
 import { formatCLP } from '@/lib/money'
 import { ChartTooltip } from './chart-tooltip'
 import { useChartTokens } from './use-chart-tokens'
+import { usePrefersReducedMotion } from './use-reduced-motion'
 
 export type TrendChartProps = {
   title: string
@@ -24,6 +25,8 @@ export type TrendChartProps = {
 export function TrendChart({ title, description, data, xKey, yKey, seriesLabel, area = false, money = true, height = 240, className }: TrendChartProps) {
   const ref = React.useRef<HTMLDivElement>(null)
   const t = useChartTokens(ref)
+  const animate = !usePrefersReducedMotion()
+  const label = `${title}. ${description ?? (money ? 'Gráfico de valores en pesos por ' + xKey : 'Gráfico de ' + yKey + ' por ' + xKey)}`
   const tick = { fill: t.mid, fontSize: 12 }
   const axes = [
     <CartesianGrid key="g" stroke={t.hairline} vertical={false} />,
@@ -37,17 +40,17 @@ export function TrendChart({ title, description, data, xKey, yKey, seriesLabel, 
     <Card ref={ref} className={className}>
       <h3 className="text-subheading font-semibold">{title}</h3>
       {description && <p className="mb-3 text-body text-mid">{description}</p>}
-      <div role="img" aria-label={description ? `${title}. ${description}` : title} style={{ width: '100%', height }}>
+      <div role="img" aria-label={label} style={{ width: '100%', height }}>
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 480, height }}>
           {area ? (
             <AreaChart data={data} margin={margin}>
               {axes}
-              <Area type="monotone" dataKey={yKey} name={name} stroke={t.primary} strokeWidth={2} fill={t.primary} fillOpacity={0.12} />
+              <Area isAnimationActive={animate} type="monotone" dataKey={yKey} name={name} stroke={t.primary} strokeWidth={2} fill={t.primary} fillOpacity={0.12} />
             </AreaChart>
           ) : (
             <LineChart data={data} margin={margin}>
               {axes}
-              <Line type="monotone" dataKey={yKey} name={name} stroke={t.primary} strokeWidth={2} dot={false} activeDot={{ r: 4, fill: t.primary }} />
+              <Line isAnimationActive={animate} type="monotone" dataKey={yKey} name={name} stroke={t.primary} strokeWidth={2} dot={false} activeDot={{ r: 4, fill: t.primary }} />
             </LineChart>
           )}
         </ResponsiveContainer>

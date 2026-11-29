@@ -4,9 +4,8 @@ import { useState } from 'react'
 import { z } from 'zod'
 import type { ColumnDef } from '@tanstack/react-table'
 import { DataTable, moneyColumn } from '@/components/ui/data-table'
-import { Form, Field } from '@/components/ui/form'
+import { Form, Field, SubmitButton } from '@/components/ui/form'
 import { Select } from '@/components/ui/select'
-import { Button } from '@/components/ui/button'
 import { BarChartCard } from '@/components/charts/BarChartCard'
 import { TrendChart } from '@/components/charts/TrendChart'
 
@@ -76,7 +75,7 @@ export function DataDemo() {
             )}
           </Field>
           <Field name="saldo" label="Saldo inicial (CLP)" inputProps={{ inputMode: 'numeric', placeholder: '150000' }} required />
-          <Button type="submit">Guardar cuenta</Button>
+          <SubmitButton>Guardar cuenta</SubmitButton>
           {sent && <p role="status" className="text-body text-mid">{sent}</p>}
         </Form>
       </div>

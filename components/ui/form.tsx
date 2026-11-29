@@ -3,7 +3,9 @@
 import * as React from 'react'
 import type { z } from 'zod'
 import { Input } from '@/components/ui/input'
+import { Button, type ButtonProps } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import '@/lib/forms/zod-es'
 
 type Values = Record<string, string>
 type Errors = Record<string, string>
@@ -13,6 +15,7 @@ type FormContextValue = {
   errors: Errors
   setValue: (name: string, value: string) => void
   touch: (name: string) => void
+  pending: boolean
 }
 
 const FormContext = React.createContext<FormContextValue | null>(null)
@@ -51,6 +54,8 @@ export function Form<S extends z.ZodType>({ schema, initialValues, onSubmit, cla
   const [errors, setErrors] = React.useState<Errors>({})
   const [touched, setTouched] = React.useState<Record<string, boolean>>({})
   const [submitted, setSubmitted] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
+  const pendingRef = React.useRef(false)
   const formRef = React.useRef<HTMLFormElement>(null)
 
   const run = React.useCallback(
@@ -68,6 +73,7 @@ export function Form<S extends z.ZodType>({ schema, initialValues, onSubmit, cla
     () => ({
       values,
       errors,
+      pending,
       setValue: (name, value) => {
         const next = { ...values, [name]: value }
         setValues(next)
@@ -78,24 +84,32 @@ export function Form<S extends z.ZodType>({ schema, initialValues, onSubmit, cla
         run(values, (k) => submitted || touched[k] || k === name)
       },
     }),
-    [values, errors, submitted, touched, run],
+    [values, errors, pending, submitted, touched, run],
   )
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (pendingRef.current) return
     setSubmitted(true)
     const { all, data } = run(values, () => true)
-    const first = Object.keys(all)[0]
-    if (first) {
-      formRef.current?.querySelector<HTMLElement>(`[name="${CSS.escape(first)}"]`)?.focus()
+    if (Object.keys(all).length > 0) {
+      // Focus the first invalid field in DOM order, after React commits aria-invalid.
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
       return
     }
-    await onSubmit(data as z.output<S>)
+    pendingRef.current = true
+    setPending(true)
+    try {
+      await onSubmit(data as z.output<S>)
+    } finally {
+      pendingRef.current = false
+      setPending(false)
+    }
   }
 
   return (
     <FormContext.Provider value={ctx}>
-      <form ref={formRef} noValidate onSubmit={handleSubmit} className={cn('space-y-4', className)} {...props}>
+      <form ref={formRef} noValidate aria-busy={pending || undefined} onSubmit={handleSubmit} className={cn('space-y-4', className)} {...props}>
         {children}
       </form>
     </FormContext.Provider>
@@ -109,6 +123,7 @@ export type FieldControlProps = {
   onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void
   onBlur: () => void
   'aria-invalid': true | undefined
+  'aria-required': true | undefined
   'aria-describedby': string | undefined
 }
 
@@ -140,6 +155,7 @@ export function Field({ name, label, hint, required, className, children, inputP
     onChange: (e) => setValue(name, e.target.value),
     onBlur: () => touch(name),
     'aria-invalid': error ? true : undefined,
+    'aria-required': required ? true : undefined,
     'aria-describedby': [hintId, errorId].filter(Boolean).join(' ') || undefined,
   }
   return (
@@ -160,5 +176,15 @@ export function Field({ name, label, hint, required, className, children, inputP
         </p>
       )}
     </div>
+  )
+}
+
+/** Submit button that disables itself while an async onSubmit is pending. */
+export function SubmitButton({ children, disabled, ...props }: Omit<ButtonProps, 'type'>) {
+  const { pending } = useFormContext()
+  return (
+    <Button type="submit" disabled={disabled || pending} {...props}>
+      {children}
+    </Button>
   )
 }

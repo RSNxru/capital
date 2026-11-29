@@ -22,7 +22,7 @@ declare module '@tanstack/react-table' {
   }
 }
 
-/** Column helper for whole-peso values: right-aligned, tabular, rendered with MoneyAmount. */
+/** Column helper for whole-peso values: right-aligned, tabular, rendered with MoneyAmount. Note: numeric columns sort descending first (TanStack default). */
 export function moneyColumn<T>(accessorKey: keyof T & string, header: string): ColumnDef<T> {
   return {
     accessorKey,
@@ -52,7 +52,7 @@ export function DataTable<T>({
   caption,
   pageSize,
   stickyHeader = false,
-  emptyMessage = 'Sin movimientos para mostrar.',
+  emptyMessage = 'Sin datos para mostrar.',
   className,
 }: DataTableProps<T>) {
   const [sorting, setSorting] = React.useState<SortingState>([])
@@ -75,7 +75,15 @@ export function DataTable<T>({
 
   return (
     <div className={cn('rounded-container border border-hairline bg-paper text-ink shadow-subtle', className)}>
-      <div className={cn('overflow-x-auto rounded-container', stickyHeader && 'max-h-96 overflow-y-auto')}>
+      <div
+        role="region"
+        aria-label={caption}
+        tabIndex={0}
+        className={cn(
+          'overflow-x-auto rounded-container focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink',
+          stickyHeader && 'max-h-96 overflow-y-auto',
+        )}
+      >
         <table className="w-full border-collapse text-body">
           <caption className="sr-only">{caption}</caption>
           <thead className={cn(stickyHeader && 'sticky top-0 z-10')}>
