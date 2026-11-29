@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation'
 import { ThemeScope } from './theme-scope'
+import { DataDemo } from './data-demo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -160,6 +161,11 @@ export default function StyleguidePage() {
           </div>
           <ProgressMeter className="max-w-md" label="Presupuesto de ejemplo" valuePesos={180000} targetPesos={300000} />
         </div>
+      </section>
+      <section className="mt-12">
+        <h2 className="mb-1 text-heading-sm font-semibold">Tablas, gráficos y formularios</h2>
+        <p className="mb-4 text-caption text-mid">Datos de ejemplo, no son datos reales.</p>
+        <DataDemo />
       </section>
     </ThemeScope>
   )
