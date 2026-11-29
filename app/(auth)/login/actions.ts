@@ -29,7 +29,10 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   }
 
   const supabase = await createServerClient()
-  const { error } = await supabase.auth.signInWithPassword(parsed.data)
+  const { error } = await supabase.auth.signInWithPassword({
+    email: parsed.data.email.toLowerCase(),
+    password: parsed.data.password,
+  })
   if (error) return { error: GENERIC_ERROR }
 
   redirect('/')

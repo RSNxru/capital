@@ -203,7 +203,10 @@
     // Requires enable_refresh_token_rotation = true.
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
-    "enable_signup": true,
+    // CAPITAL es de un solo dueño: registro público deshabilitado en el proveedor.
+    // El proyecto Supabase de PRODUCCIÓN debe tener este mismo ajuste (pendiente para la fase de deploy).
+    // El dueño se crea con la Admin API (service role), que no depende de este flag.
+    "enable_signup": false,
     // Allow/disallow anonymous sign-ins to your project.
     "enable_anonymous_sign_ins": false,
     // Allow/disallow testing manual linking of accounts

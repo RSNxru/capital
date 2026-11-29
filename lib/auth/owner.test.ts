@@ -27,3 +27,10 @@ test('rechaza vacío', async () => {
   const { assertIsOwner } = await import('./owner')
   expect(() => assertIsOwner('')).toThrow('No autorizado')
 })
+
+test('rechaza emails parecidos (sufijo/prefijo/subcadena)', async () => {
+  const { assertIsOwner } = await import('./owner')
+  for (const e of ['owner@example.com.evil', 'xowner@example.com', 'owner@example.comx', 'owner@example.com,evil@x.com']) {
+    expect(() => assertIsOwner(e)).toThrow('No autorizado')
+  }
+})
