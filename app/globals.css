@@ -1,0 +1,40 @@
+@import "tailwindcss";
+
+/* Café palette — provisional — finalized in the design-system plan */
+:root {
+  --color-marfil: #FAF7F2; /* bg light */
+  --color-arena: #E8DFD3;
+  --color-cafe: #6F4E37;
+  --color-espresso: #3B2A20;
+  --color-ink: #1A1512;
+  --color-ember: #B3261E; /* destructive */
+
+  --background: var(--color-marfil);
+  --foreground: var(--color-ink);
+}
+
+@theme inline {
+  --color-marfil: #FAF7F2;
+  --color-arena: #E8DFD3;
+  --color-cafe: #6F4E37;
+  --color-espresso: #3B2A20;
+  --color-ink: #1A1512;
+  --color-ember: #B3261E;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: var(--color-espresso);
+    --foreground: var(--color-marfil);
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}
