@@ -53,6 +53,9 @@ test.describe('flujo del dueño (Supabase local real)', () => {
 
   test.beforeAll(async () => {
     const reachable = await stackReachable()
+    if (reachable && !['localhost', '127.0.0.1'].includes(new URL(url!).hostname)) {
+      throw new Error('SUPABASE_URL no es local: el e2e borra/crea usuarios y se niega a correr contra otro host.')
+    }
     if (!reachable && process.env.CI) throw new Error('Stack Supabase inalcanzable bajo CI: el e2e del dueño no puede omitirse.')
     test.skip(!reachable, 'Stack Supabase local no disponible')
     admin = createClient(url!, serviceKey!, { auth: { persistSession: false, autoRefreshToken: false } })
@@ -76,6 +79,7 @@ test.describe('flujo del dueño (Supabase local real)', () => {
 
     // AAL1 -> el shell redirige a /verify (enrolamiento, primera vez).
     await expect(page).toHaveURL(/\/verify/)
+    await page.getByRole('button', { name: 'Configurar autenticador' }).click()
     const secret = (await page.getByTestId('totp-secret').textContent())!.trim()
     await page.getByLabel('Código de 6 dígitos').fill(totpNow(secret))
     await page.getByRole('button', { name: 'Activar' }).click()
@@ -103,5 +107,21 @@ test.describe('flujo del dueño (Supabase local real)', () => {
     await page.getByLabel('Código de 6 dígitos').fill(totpNow(secret))
     await page.getByRole('button', { name: 'Verificar' }).click()
     await expect(page.getByTestId('dashboard')).toBeVisible()
+
+    // Sesión válida pero SIN cookie de actividad firmada => expirada (falla cerrado).
+    await page.context().clearCookies({ name: 'capital_last_activity' })
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/login\?expired=1/)
+
+    // Cookie de actividad alterada => expirada también.
+    await page.getByPlaceholder('Correo').fill(ownerEmail!)
+    await page.getByPlaceholder('Contraseña').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await page.getByLabel('Código de 6 dígitos').fill(totpNow(secret))
+    await page.getByRole('button', { name: 'Verificar' }).click()
+    await expect(page.getByTestId('dashboard')).toBeVisible()
+    await page.context().addCookies([{ name: 'capital_last_activity', value: '1.forged', url: 'http://localhost:3000' }])
+    await page.goto('/')
+    await expect(page).toHaveURL(/\/login\?expired=1/)
   })
 })

@@ -10,6 +10,7 @@ const signInWithPassword = vi.fn()
 vi.mock('@/lib/db/client', () => ({
   createServerClient: vi.fn(async () => ({ auth: { signInWithPassword } })),
 }))
+vi.mock('@/lib/security/activity-cookie', () => ({ touchActivityCookie: vi.fn() }))
 vi.mock('next/navigation', () => ({
   redirect: vi.fn(() => {
     throw new Error('NEXT_REDIRECT')

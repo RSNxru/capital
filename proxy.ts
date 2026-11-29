@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
-import { ACTIVITY_COOKIE, isInactive } from '@/lib/security/inactivity'
+import { ACTIVITY_COOKIE, activitySecret, isInactive, signActivity } from '@/lib/security/inactivity'
 import { createRateLimiter } from '@/lib/security/rate-limit'
 
 // Next 16: la convención `middleware` fue renombrada a `proxy`; cumple el rol de middleware.
@@ -28,6 +28,7 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  const secret = activitySecret(process.env.SUPABASE_SERVICE_ROLE_KEY)
   let response = NextResponse.next({ request })
   const pending: { name: string; value: string; options: Parameters<typeof response.cookies.set>[2] }[] = []
 
@@ -63,7 +64,8 @@ export async function proxy(request: NextRequest) {
     return redirectTo(LOGIN)
   }
 
-  if (user && isInactive(request.cookies.get(ACTIVITY_COOKIE)?.value)) {
+  // Falla cerrado: usuario autenticado SIN marca de actividad válida (ausente/alterada/vencida) => expirada.
+  if (user && isInactive(request.cookies.get(ACTIVITY_COOKIE)?.value, secret)) {
     await supabase.auth.signOut()
     return redirectTo(`${LOGIN}?expired=1`)
   }
@@ -71,7 +73,7 @@ export async function proxy(request: NextRequest) {
   if (!user && pathname !== LOGIN) return redirectTo(LOGIN)
 
   if (user) {
-    response.cookies.set(ACTIVITY_COOKIE, String(Date.now()), {
+    response.cookies.set(ACTIVITY_COOKIE, signActivity(Date.now(), secret), {
       httpOnly: true,
       sameSite: 'lax',
       secure: process.env.NODE_ENV === 'production',
@@ -82,5 +84,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 }

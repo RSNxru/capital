@@ -1,11 +1,39 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
 /** Cierre de sesión por inactividad: 15 minutos sin requests. */
 export const INACTIVITY_MS = 15 * 60 * 1000
 export const ACTIVITY_COOKIE = 'capital_last_activity'
 
-/** true si hay marca previa y han pasado más de INACTIVITY_MS. Sin marca válida => no expirada (se inicia una). */
-export function isInactive(lastActivity: string | undefined, now: number = Date.now()): boolean {
-  if (!lastActivity) return false
-  const t = Number(lastActivity)
-  if (!Number.isFinite(t)) return true // marca corrupta: tratar como vencida (falla cerrado)
+/**
+ * Clave HMAC derivada de un secreto de servidor ya existente (service role), con separación de dominio.
+ * Nunca llega al navegador; sin ella el cliente no puede forjar ni extender la marca de actividad.
+ */
+export function activitySecret(serviceRoleKey: string | undefined): string {
+  return `capital-activity-v1:${serviceRoleKey ?? ''}`
+}
+
+function mac(ts: string, secret: string): string {
+  return createHmac('sha256', secret).update(ts).digest('base64url')
+}
+
+/** Valor de cookie firmado: `<timestamp>.<hmac>`. */
+export function signActivity(now: number, secret: string): string {
+  const ts = String(now)
+  return `${ts}.${mac(ts, secret)}`
+}
+
+/**
+ * Falla CERRADO: true (expirada) si falta la cookie, está mal formada, la firma no verifica
+ * o pasaron más de INACTIVITY_MS. Solo una marca firmada y reciente permite continuar.
+ */
+export function isInactive(value: string | undefined, secret: string, now: number = Date.now()): boolean {
+  if (!value) return true
+  const [ts, sig, ...rest] = value.split('.')
+  if (!ts || !sig || rest.length) return true
+  const expected = Buffer.from(mac(ts, secret))
+  const given = Buffer.from(sig)
+  if (expected.length !== given.length || !timingSafeEqual(expected, given)) return true
+  const t = Number(ts)
+  if (!Number.isFinite(t)) return true
   return now - t > INACTIVITY_MS
 }

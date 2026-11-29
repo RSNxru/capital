@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { assertIsOwner } from '@/lib/auth/owner'
 import { createServerClient } from '@/lib/db/client'
+import { touchActivityCookie } from '@/lib/security/activity-cookie'
 
 const credentials = z.object({
   email: z.string().trim().min(1).email(),
@@ -35,5 +36,6 @@ export async function loginAction(_prev: LoginState, formData: FormData): Promis
   })
   if (error) return { error: GENERIC_ERROR }
 
+  await touchActivityCookie()
   redirect('/')
 }

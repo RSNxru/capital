@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation'
 import { requireOwner } from '@/lib/auth/guards'
-import { enrollTotp } from '@/lib/auth/mfa'
+import { Enroll } from './enroll'
 import { createServerClient } from '@/lib/db/client'
 import { CodeForm } from './code-form'
 
@@ -25,16 +25,10 @@ export default async function VerifyPage() {
     )
   }
 
-  // Sin factor verificado: enrolamiento. Se descartan enrolamientos a medias para que el
-  // factor no verificado más reciente (el que usa verifyTotp) sea el que se muestra aquí.
-  for (const f of totp) await supabase.auth.mfa.unenroll({ factorId: f.id })
-  const { qrCode, secret } = await enrollTotp()
+  // Sin factor verificado: enrolamiento, iniciado por una acción explícita (el render no tiene efectos).
   return (
     <Shell title="Configura tu autenticador" hint="Escanea el QR con tu app autenticadora y escribe el primer código.">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={qrCode} alt="Código QR para la app autenticadora" width={200} height={200} />
-      <p className="text-sm">¿No puedes escanear? Clave manual: <code data-testid="totp-secret" className="font-mono">{secret}</code></p>
-      <CodeForm label="Activar" />
+      <Enroll />
     </Shell>
   )
 }
