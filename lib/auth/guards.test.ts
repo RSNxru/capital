@@ -34,7 +34,7 @@ test('assertAAL2 rechaza aal2 de un no-dueño', async () => {
 test('assertAAL2 pasa con aal2 del dueño y devuelve la sesión', async () => {
   const { assertAAL2 } = await import('./guards')
   const f = fakeSession('aal2', OWNER_EMAIL)
-  expect(assertAAL2(f)).toBe(f.session)
+  expect(() => assertAAL2(f)).not.toThrow()
 })
 
 test('assertOwner rechaza sin sesión y no-dueño; acepta dueño', async () => {
@@ -44,30 +44,72 @@ test('assertOwner rechaza sin sesión y no-dueño; acepta dueño', async () => {
   expect(() => assertOwner(fakeSession('aal1', OWNER_EMAIL).session)).not.toThrow()
 })
 
-test('requireAAL2 redirige a /verify si dueño en aal1, a /login si no autenticado', async () => {
+type Level = string | null
+async function setup(validated: Session['user'] | null, cookie: Session | null, level: Level) {
   const { redirect } = await import('next/navigation')
   const { createServerClient } = await import('@/lib/db/client')
-  const { requireAAL2 } = await import('./guards')
-  const mk = (session: Session | null, level: string | null) =>
-    ({
-      auth: {
-        getUser: async () => ({ data: { user: session?.user ?? null }, error: null }),
-        getSession: async () => ({ data: { session }, error: null }),
-        mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: level }, error: null }) },
-      },
-    }) as never
   const redirectMock = vi.mocked(redirect)
   redirectMock.mockImplementation((() => { throw new Error('NEXT_REDIRECT') }) as never)
+  vi.mocked(createServerClient).mockResolvedValue({
+    auth: {
+      getUser: async () => ({ data: { user: validated }, error: null }),
+      getSession: async () => ({ data: { session: cookie }, error: null }),
+      mfa: { getAuthenticatorAssuranceLevel: async () => ({ data: { currentLevel: level }, error: null }) },
+    },
+  } as never)
+  return redirectMock
+}
+const sess = (email: string, id = 'u1') => ({ user: { id, email } }) as unknown as Session
 
-  vi.mocked(createServerClient).mockResolvedValue(mk(fakeSession('aal1', OWNER_EMAIL).session, 'aal1'))
+test('requireAAL2: aal1 dueño -> /verify; sin sesión -> /login; aal2 dueño pasa', async () => {
+  const { requireAAL2 } = await import('./guards')
+  const o = sess(OWNER_EMAIL)
+  let r = await setup(o.user, o, 'aal1')
   await expect(requireAAL2()).rejects.toThrow('NEXT_REDIRECT')
-  expect(redirectMock).toHaveBeenLastCalledWith('/verify')
-
-  vi.mocked(createServerClient).mockResolvedValue(mk(null, null))
+  expect(r).toHaveBeenLastCalledWith('/verify')
+  r = await setup(null, null, null)
   await expect(requireAAL2()).rejects.toThrow('NEXT_REDIRECT')
-  expect(redirectMock).toHaveBeenLastCalledWith('/login')
+  expect(r).toHaveBeenLastCalledWith('/login')
+  await setup(o.user, o, 'aal2')
+  await expect(requireAAL2()).resolves.toMatchObject({ user: { email: OWNER_EMAIL } })
+})
 
-  const ok = fakeSession('aal2', OWNER_EMAIL).session
-  vi.mocked(createServerClient).mockResolvedValue(mk(ok, 'aal2'))
-  await expect(requireAAL2()).resolves.toBe(ok)
+test('requireAAL2: aal2 de no-dueño -> /login', async () => {
+  const { requireAAL2 } = await import('./guards')
+  const x = sess('intruso@example.com')
+  const r = await setup(x.user, x, 'aal2')
+  await expect(requireAAL2()).rejects.toThrow('NEXT_REDIRECT')
+  expect(r).toHaveBeenLastCalledWith('/login')
+})
+
+test('requireOwner: dueño pasa; no-dueño y anónimo -> /login', async () => {
+  const { requireOwner } = await import('./guards')
+  const o = sess(OWNER_EMAIL)
+  await setup(o.user, o, 'aal1')
+  await expect(requireOwner()).resolves.toMatchObject({ user: { email: OWNER_EMAIL } })
+  const x = sess('intruso@example.com')
+  let r = await setup(x.user, x, 'aal2')
+  await expect(requireOwner()).rejects.toThrow('NEXT_REDIRECT')
+  expect(r).toHaveBeenLastCalledWith('/login')
+  r = await setup(null, null, null)
+  await expect(requireOwner()).rejects.toThrow('NEXT_REDIRECT')
+  expect(r).toHaveBeenLastCalledWith('/login')
+})
+
+test('cookie forjada: getUser() devuelve no-dueño, cookie dice email del dueño -> /login', async () => {
+  const { requireOwner, requireAAL2 } = await import('./guards')
+  const real = sess('intruso@example.com')
+  const forged = sess(OWNER_EMAIL) // mismo id, email falsificado en la cookie
+  for (const fn of [requireOwner, requireAAL2]) {
+    const r = await setup(real.user, forged, 'aal2')
+    await expect(fn()).rejects.toThrow('NEXT_REDIRECT')
+    expect(r).toHaveBeenLastCalledWith('/login')
+  }
+})
+
+test('id de getUser() distinto al de la cookie -> /login', async () => {
+  const { requireAAL2 } = await import('./guards')
+  const r = await setup(sess(OWNER_EMAIL, 'a').user, sess(OWNER_EMAIL, 'b'), 'aal2')
+  await expect(requireAAL2()).rejects.toThrow('NEXT_REDIRECT')
+  expect(r).toHaveBeenLastCalledWith('/login')
 })

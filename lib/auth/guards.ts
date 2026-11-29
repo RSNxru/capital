@@ -17,7 +17,7 @@ export class GuardError extends Error {
 }
 
 /** Puro: lanza GuardError si no hay sesión o el email no es el del dueño. */
-export function assertOwner(session: Pick<Session, 'user'> | null | undefined): void {
+export function assertOwner(session: Session | null | undefined): asserts session is Session {
   const email = session?.user?.email
   if (!session?.user) throw new GuardError('unauthenticated')
   try {
@@ -29,12 +29,14 @@ export function assertOwner(session: Pick<Session, 'user'> | null | undefined): 
 
 /**
  * Puro: exige dueño Y nivel AAL2 (MFA TOTP). Los backup codes NO otorgan AAL2.
- * Devuelve la sesión si cumple.
+ * Estrecha el tipo de `input` si cumple.
  */
-export function assertAAL2(input: { aal: string | null | undefined; session: Session | null }): Session {
+export function assertAAL2(input: {
+  aal: string | null | undefined
+  session: Session | null
+}): asserts input is { aal: 'aal2'; session: Session } {
   assertOwner(input.session)
   if (input.aal !== 'aal2') throw new GuardError('needs_aal2')
-  return input.session as Session
 }
 
 async function loadSession(): Promise<{ session: Session | null; aal: string | null }> {
@@ -43,8 +45,14 @@ async function loadSession(): Promise<{ session: Session | null; aal: string | n
   const { data: userData } = await supabase.auth.getUser()
   if (!userData.user) return { session: null, aal: null }
   const { data: sessionData } = await supabase.auth.getSession()
+  // El `user` de la cookie NO está cubierto por la firma del JWT: la identidad
+  // (email) se decide SOLO con el usuario validado por getUser().
+  if (!sessionData.session || sessionData.session.user.id !== userData.user.id) {
+    return { session: null, aal: null }
+  }
+  const validated: Session = { ...sessionData.session, user: userData.user }
   const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
-  return { session: sessionData.session, aal: aalData?.currentLevel ?? null }
+  return { session: validated, aal: aalData?.currentLevel ?? null }
 }
 
 /** Exige sesión autenticada del dueño. Redirige a /login si no. */
@@ -55,17 +63,16 @@ export async function requireOwner(): Promise<Session> {
   } catch {
     redirect(LOGIN_PATH)
   }
-  return session as Session
+  return session
 }
 
 /** Exige dueño + AAL2. Dueño en aal1 -> /verify; cualquier otro caso -> /login. */
 export async function requireAAL2(): Promise<Session> {
   const loaded = await loadSession()
-  let failure: GuardFailure | null = null
   try {
-    return assertAAL2(loaded)
+    assertAAL2(loaded)
   } catch (e) {
-    failure = e instanceof GuardError ? e.code : 'unauthenticated'
+    redirect(e instanceof GuardError && e.code === 'needs_aal2' ? VERIFY_PATH : LOGIN_PATH)
   }
-  redirect(failure === 'needs_aal2' ? VERIFY_PATH : LOGIN_PATH)
+  return loaded.session
 }
