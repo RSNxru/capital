@@ -1,3 +1,4 @@
+import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 /** Cierre de sesión por inactividad: 15 minutos sin requests. */
@@ -5,11 +6,12 @@ export const INACTIVITY_MS = 15 * 60 * 1000
 export const ACTIVITY_COOKIE = 'capital_last_activity'
 
 /**
- * Clave HMAC derivada de un secreto de servidor ya existente (service role), con separación de dominio.
- * Nunca llega al navegador; sin ella el cliente no puede forjar ni extender la marca de actividad.
+ * Clave HMAC de la cookie de actividad, derivada de ACTIVITY_COOKIE_SECRET (secreto dedicado) con
+ * separación de dominio. FALLA CERRADO: sin secreto lanza; nunca hay clave de respaldo.
  */
-export function activitySecret(serviceRoleKey: string | undefined): string {
-  return `capital-activity-v1:${serviceRoleKey ?? ''}`
+export function activitySecret(secret: string | undefined): string {
+  if (!secret || !secret.trim()) throw new Error('ACTIVITY_COOKIE_SECRET ausente o vacío: no se puede firmar la cookie de actividad')
+  return `capital-activity-v1:${secret}`
 }
 
 function mac(ts: string, secret: string): string {

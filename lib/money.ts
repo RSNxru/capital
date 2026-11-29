@@ -9,8 +9,8 @@ export function formatCLP(amountInteger: number): string {
   if (!Number.isSafeInteger(amountInteger)) {
     throw new Error(`formatCLP espera un entero seguro, recibió ${amountInteger}`)
   }
-  // Strip NBSP that Intl may insert
-  return clp.format(amountInteger).replace(/ /g, '')
+  // Intl inserts a non-breaking space (U+00A0, or U+202F) after the symbol; plain U+0020 was not enough
+  return clp.format(amountInteger).replace(/[\s  ]/g, '')
 }
 
 export function parseCLP(input: string): number {

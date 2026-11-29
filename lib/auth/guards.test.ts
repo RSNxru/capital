@@ -8,6 +8,7 @@ vi.mock('@/lib/db/client', () => ({ createServerClient: vi.fn() }))
 vi.stubEnv('SUPABASE_URL', 'https://abc.supabase.co')
 vi.stubEnv('SUPABASE_ANON_KEY', 'anon-key')
 vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'service-key')
+vi.stubEnv('ACTIVITY_COOKIE_SECRET', 'activity-secret')
 vi.stubEnv('OWNER_EMAIL', 'owner@example.com')
 
 const OWNER_EMAIL = 'owner@example.com'

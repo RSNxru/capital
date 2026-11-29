@@ -1,9 +1,16 @@
-import { test, expect } from 'vitest'
+import { vi, test, expect } from 'vitest'
+
+vi.mock('server-only', () => ({}))
 import { isInactive, signActivity, INACTIVITY_MS, activitySecret } from './inactivity'
 
 const secret = activitySecret('service-key')
 const NOW = 1e12
 
+test('secreto ausente o vacío no produce firmante (falla cerrado)', () => {
+  expect(() => activitySecret(undefined)).toThrow()
+  expect(() => activitySecret('')).toThrow()
+  expect(() => activitySecret('   ')).toThrow()
+})
 test('cookie ausente => expirada (falla cerrado)', () => {
   expect(isInactive(undefined, secret, NOW)).toBe(true)
   expect(isInactive('', secret, NOW)).toBe(true)

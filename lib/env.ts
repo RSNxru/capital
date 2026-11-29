@@ -6,6 +6,8 @@ const schema = z.object({
   SUPABASE_URL: z.string().min(1).url(),
   SUPABASE_ANON_KEY: z.string().min(1),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
+  // Clave HMAC dedicada de la cookie de actividad (rotable de forma independiente).
+  ACTIVITY_COOKIE_SECRET: z.string().min(1),
   OWNER_EMAIL: z.string().min(1).email(),
 })
 

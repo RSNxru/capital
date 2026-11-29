@@ -2,16 +2,70 @@ name: CI
 on:
   push:
   pull_request:
+
 jobs:
   verify:
     runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      REQUIRE_RLS_TESTS: '1'
+      OWNER_EMAIL: owner@example.com
+      # Dedicated HMAC key for the inactivity cookie; test-only value for this ephemeral stack.
+      ACTIVITY_COOKIE_SECRET: ci-only-activity-cookie-secret-not-used-anywhere-else
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Start local Supabase (applies supabase/migrations)
+        run: supabase start
+      - name: Export stack credentials
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+          } >> "$GITHUB_ENV"
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
-      - run: npm test
+      - name: Unit + live RLS / backup-code tests (must run, never skip)
+        run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      OWNER_EMAIL: owner@example.com
+      ACTIVITY_COOKIE_SECRET: ci-only-activity-cookie-secret-not-used-anywhere-else
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Start local Supabase (applies supabase/migrations)
+        run: supabase start
+      - name: Export stack credentials
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+          } >> "$GITHUB_ENV"
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e

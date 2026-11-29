@@ -6,6 +6,7 @@ const valid = {
   SUPABASE_URL: 'https://abc.supabase.co',
   SUPABASE_ANON_KEY: 'anon-key',
   SUPABASE_SERVICE_ROLE_KEY: 'service-key',
+  ACTIVITY_COOKIE_SECRET: 'activity-secret',
   OWNER_EMAIL: 'owner@example.com',
 }
 
@@ -25,6 +26,7 @@ test('acepta entorno completo y válido', async () => {
 test('rechaza variables vacías, URL inválida y email inválido', async () => {
   const { parseEnv } = await import('./env')
   expect(() => parseEnv({ ...valid, SUPABASE_SERVICE_ROLE_KEY: '' })).toThrow()
+  expect(() => parseEnv({ ...valid, ACTIVITY_COOKIE_SECRET: '' })).toThrow()
   expect(() => parseEnv({ ...valid, SUPABASE_URL: 'not-a-url' })).toThrow()
   expect(() => parseEnv({ ...valid, OWNER_EMAIL: 'nope' })).toThrow()
 })

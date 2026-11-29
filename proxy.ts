@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createServerClient } from '@supabase/ssr'
 import { ACTIVITY_COOKIE, activitySecret, isInactive, signActivity } from '@/lib/security/inactivity'
+import { env } from '@/lib/env'
 import { createRateLimiter } from '@/lib/security/rate-limit'
 
 // Next 16: la convención `middleware` fue renombrada a `proxy`; cumple el rol de middleware.
@@ -28,11 +29,11 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  const secret = activitySecret(process.env.SUPABASE_SERVICE_ROLE_KEY)
+  const secret = activitySecret(env.ACTIVITY_COOKIE_SECRET) // lanza si falta (falla cerrado)
   let response = NextResponse.next({ request })
   const pending: { name: string; value: string; options: Parameters<typeof response.cookies.set>[2] }[] = []
 
-  const supabase = createServerClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, {
+  const supabase = createServerClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (list) => {
@@ -56,7 +57,7 @@ export async function proxy(request: NextRequest) {
   // getUser() valida el JWT contra Auth (y refresca tokens vía setAll).
   const { data } = await supabase.auth.getUser()
   const user = data.user
-  const isOwner = !!user?.email && user.email.trim().toLowerCase() === (process.env.OWNER_EMAIL ?? '').trim().toLowerCase()
+  const isOwner = !!user?.email && user.email.trim().toLowerCase() === env.OWNER_EMAIL.trim().toLowerCase()
 
   if (user && !isOwner) {
     // Sesión de un no-dueño: se cierra y se envía a /login.
