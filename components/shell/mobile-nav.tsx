@@ -20,6 +20,12 @@ export function MobileNav({ ownerEmail }: { ownerEmail: string }) {
   const pathname = usePathname()
   // El drawer queda abierto solo para la ruta en la que se abrió: navegar lo cierra.
   const [openAt, setOpenAt] = useState<string | null>(null)
+  const [prevPath, setPrevPath] = useState(pathname)
+  if (prevPath !== pathname) {
+    // Al cambiar de ruta se descarta el estado: volver luego a la misma ruta no reabre el drawer.
+    setPrevPath(pathname)
+    setOpenAt(null)
+  }
   const open = openAt === pathname
   const setOpen = useCallback((v: boolean) => setOpenAt(v ? pathname : null), [pathname])
   const reduced = usePrefersReducedMotion()

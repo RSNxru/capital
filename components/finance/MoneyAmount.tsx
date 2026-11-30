@@ -22,6 +22,7 @@ export function MoneyAmount({ pesos, sign = 'auto', muted = false, className, ..
   return (
     <span
       data-negative={negative || undefined}
+      // ember para importes negativos: extensión intencional y documentada de la regla de DESIGN.md («ember = destructivo/error»).
       className={cn('tabular-nums', negative ? 'text-ember' : muted ? 'text-mid' : 'text-ink', className)}
       {...props}
     >

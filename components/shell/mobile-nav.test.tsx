@@ -4,7 +4,8 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MobileNav } from './mobile-nav'
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/' }))
+let mockPath = '/'
+vi.mock('next/navigation', () => ({ usePathname: () => mockPath }))
 
 afterEach(cleanup)
 
@@ -42,5 +43,27 @@ describe('MobileNav drawer', () => {
     await user.click(trigger)
     await user.click(await screen.findByRole('link', { name: 'Seguridad' }))
     await waitFor(() => expect(document.activeElement).toBe(trigger))
+  })
+  it('does not reopen when returning to the path it was opened on', async () => {
+    const user = userEvent.setup()
+    mockPath = '/a'
+    const ui = () => (
+      <div id="app-shell">
+        <MobileNav ownerEmail="a@b.cl" />
+      </div>
+    )
+    const { rerender } = render(ui())
+    await user.click(screen.getByRole('button', { name: 'Abrir menú' }))
+    await screen.findByRole('dialog')
+    mockPath = '/b'
+    rerender(ui())
+    // (el nodo puede seguir montado durante la animación de salida: se comprueba el estado abierto)
+    await waitFor(() => expect(document.body.style.overflow).toBe(''))
+    mockPath = '/a'
+    rerender(ui())
+    expect(screen.getByRole('button', { name: 'Abrir menú' }).getAttribute('aria-expanded')).toBe('false')
+    expect(document.body.style.overflow).toBe('')
+    expect(document.getElementById('app-shell')!.hasAttribute('inert')).toBe(false)
+    mockPath = '/'
   })
 })

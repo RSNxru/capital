@@ -17,9 +17,10 @@ export function isActive(pathname: string, href: string): boolean {
   return pathname === base || pathname.startsWith(base + '/')
 }
 
-export function sectionLabel(pathname: string): string {
+/** Etiqueta de la sección actual, o null si la ruta no pertenece a ninguna (el breadcrumb muestra solo la raíz). */
+export function sectionLabel(pathname: string): string | null {
   const hit = NAV_ITEMS.find((i) => isActive(pathname, i.href))
   if (hit) return hit.label
   if (pathname.startsWith('/styleguide')) return 'Guía de estilo'
-  return 'CAPITAL'
+  return null
 }

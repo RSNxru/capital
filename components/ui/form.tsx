@@ -162,6 +162,7 @@ export function Field({ name, label, hint, required, className, children, inputP
     <div className={cn('space-y-1.5', className)}>
       <label htmlFor={id} className="block text-body font-medium text-ink">
         {label}
+        {/* ember aquí es una extensión intencional y documentada de DESIGN.md («ember = destructivo/error»): convención del marcador de campo obligatorio. */}
         {required && <span aria-hidden="true" className="text-ember"> *</span>}
       </label>
       {children ? children(control) : <Input {...inputProps} {...control} required={required} />}
