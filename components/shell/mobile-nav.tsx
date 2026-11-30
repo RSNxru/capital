@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { usePathname } from 'next/navigation'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { NavLinks } from './nav-links'
@@ -16,7 +17,11 @@ export const APP_SHELL_ID = 'app-shell'
 const noop = () => () => {}
 
 export function MobileNav({ ownerEmail }: { ownerEmail: string }) {
-  const [open, setOpen] = useState(false)
+  const pathname = usePathname()
+  // El drawer queda abierto solo para la ruta en la que se abrió: navegar lo cierra.
+  const [openAt, setOpenAt] = useState<string | null>(null)
+  const open = openAt === pathname
+  const setOpen = useCallback((v: boolean) => setOpenAt(v ? pathname : null), [pathname])
   const reduced = usePrefersReducedMotion()
   const mounted = useSyncExternalStore(noop, () => true, () => false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -25,9 +30,11 @@ export function MobileNav({ ownerEmail }: { ownerEmail: string }) {
 
   // Todas las vías de cierre (Esc, fondo, botón, enlace) pasan por aquí y devuelven el foco al disparador.
   const close = useCallback(() => {
+    // `inert` debe salir ANTES de enfocar: los navegadores ignoran focus() dentro de un subárbol inerte.
+    document.getElementById(APP_SHELL_ID)?.removeAttribute('inert')
     setOpen(false)
     triggerRef.current?.focus()
-  }, [])
+  }, [setOpen])
 
   useEffect(() => {
     if (!open) return
@@ -58,13 +65,19 @@ export function MobileNav({ ownerEmail }: { ownerEmail: string }) {
         first.focus()
       }
     }
+    const mq = typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 768px)') : null
+    const onMq = () => {
+      if (mq?.matches) setOpen(false)
+    }
+    mq?.addEventListener('change', onMq)
     document.addEventListener('keydown', onKey)
     return () => {
+      mq?.removeEventListener('change', onMq)
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = prevOverflow
       shell?.removeAttribute('inert')
     }
-  }, [open, close])
+  }, [open, close, setOpen])
 
   const t = (d: number) => (reduced ? { duration: 0 } : { duration: d, ease: [0.22, 1, 0.36, 1] as const })
 

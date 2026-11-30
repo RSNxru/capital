@@ -50,6 +50,7 @@ test.describe('flujo del dueño (Supabase local real)', () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let admin: any
   let userId: string
+  let totpSecret = ''
 
   test.beforeAll(async () => {
     const reachable = await stackReachable()
@@ -81,6 +82,7 @@ test.describe('flujo del dueño (Supabase local real)', () => {
     await expect(page).toHaveURL(/\/verify/)
     await page.getByRole('button', { name: 'Configurar autenticador' }).click()
     const secret = (await page.getByTestId('totp-secret').textContent())!.trim()
+    totpSecret = secret
     await page.getByLabel('Código de 6 dígitos').fill(totpNow(secret))
     await page.getByRole('button', { name: 'Activar' }).click()
 
@@ -123,5 +125,27 @@ test.describe('flujo del dueño (Supabase local real)', () => {
     await page.context().addCookies([{ name: 'capital_last_activity', value: '1.forged', url: 'http://localhost:3000' }])
     await page.goto('/')
     await expect(page).toHaveURL(/\/login\?expired=1/)
+  })
+
+  test('móvil: al cerrar el drawer (Esc) el foco vuelve al botón de menú', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/login')
+    await page.getByPlaceholder('Correo').fill(ownerEmail!)
+    await page.getByPlaceholder('Contraseña').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Entrar' }).click()
+    await page.getByLabel('Código de 6 dígitos').fill(totpNow(totpSecret))
+    await page.getByRole('button', { name: 'Verificar' }).click()
+    await expect(page.getByTestId('dashboard')).toBeVisible()
+
+    const trigger = page.getByRole('button', { name: 'Abrir menú' })
+    await trigger.click()
+    await expect(page.getByRole('dialog', { name: 'Menú principal' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(trigger).toBeFocused()
+
+    await trigger.click()
+    await page.getByRole('button', { name: 'Cerrar menú' }).click()
+    await expect(trigger).toBeFocused()
   })
 })

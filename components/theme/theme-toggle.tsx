@@ -22,7 +22,7 @@ export function ThemeToggle({ className }: { className?: string }) {
           aria-pressed={choice === o.value}
           onClick={() => setTheme(o.value)}
           className={cn(
-            'h-11 rounded-interactive px-3 md:h-8 text-body font-medium transition-colors',
+            'h-11 rounded-interactive px-3 lg:h-8 text-body font-medium transition-colors',
             'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
             choice === o.value ? 'bg-primary text-primary-foreground' : 'text-ink hover:bg-hairline',
           )}

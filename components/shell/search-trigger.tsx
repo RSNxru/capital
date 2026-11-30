@@ -16,7 +16,7 @@ export function SearchTrigger() {
       aria-label={`Buscar (próximamente, ${shortcut})`}
       title="Búsqueda: próximamente"
       onClick={(e) => e.preventDefault()}
-      className="inline-flex h-9 cursor-not-allowed items-center gap-2 rounded-interactive border border-hairline bg-paper px-3 text-body text-mid opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      className="inline-flex h-11 lg:h-9 cursor-not-allowed items-center gap-2 rounded-interactive border border-hairline bg-paper px-3 text-body text-mid opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
         <circle cx="7" cy="7" r="4.5" />

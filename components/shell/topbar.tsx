@@ -18,7 +18,7 @@ export function TopBar({ ownerEmail, logout }: { ownerEmail: string; logout: () 
       <form action={logout}>
         <button
           type="submit"
-          className={`inline-flex h-11 items-center rounded-interactive border border-hairline bg-transparent px-3 text-body font-medium text-ink hover:bg-surface-alt md:h-9 ${focusRing}`}
+          className={`inline-flex h-11 items-center rounded-interactive border border-hairline bg-transparent px-3 text-body font-medium text-ink hover:bg-surface-alt lg:h-9 ${focusRing}`}
         >
           Salir
         </button>
