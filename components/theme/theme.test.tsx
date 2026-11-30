@@ -7,6 +7,7 @@ import { THEME_BOOTSTRAP, THEME_KEY } from './theme'
 import SettingsPage from '@/app/(protected)/settings/page'
 import MfaPage from '@/app/(protected)/security/mfa/page'
 
+vi.mock('server-only', () => ({}))
 vi.mock('@/app/(protected)/security/mfa/actions', () => ({ generateBackupCodesAction: async () => null }))
 
 beforeEach(() => {
@@ -50,7 +51,7 @@ describe('Security center', () => {
   it('shows pending deferred items and the backup-codes action', () => {
     render(<MfaPage />)
     expect(screen.getAllByText('Pendiente')).toHaveLength(2)
-    expect(screen.getByText(/OWNER_EMAIL/)).toBeTruthy()
+    expect(screen.getByText(/correo del propietario/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Generar códigos de respaldo' })).toBeTruthy()
   })
 })

@@ -7,7 +7,7 @@ export default async function ProtectedLayout({ children }: { children: React.Re
   const session = await requireAAL2()
   const ownerEmail = session.user.email ?? ''
   return (
-    <div className="flex min-h-screen bg-canvas text-ink">
+    <div id="app-shell" className="flex min-h-screen bg-canvas text-ink">
       <Sidebar ownerEmail={ownerEmail} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar ownerEmail={ownerEmail} logout={logoutAction} />

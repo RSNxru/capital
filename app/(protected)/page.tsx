@@ -1,5 +1,6 @@
 import { Card } from '@/components/ui/card'
 import { StatBlock } from '@/components/finance/StatBlock'
+import { FadeIn } from '@/components/motion/fade-in'
 import { EmptyState } from '@/components/states/EmptyState'
 
 /** Neutral "no data yet" value: never a fabricated figure. */
@@ -22,7 +23,7 @@ const STATS = [
 // panel renders its real structure in an empty state.
 export default function DashboardPage() {
   return (
-    <div data-testid="dashboard" className="space-y-6">
+    <FadeIn testId="dashboard" className="space-y-6">
       <h1 className="sr-only">Panel</h1>
 
       <section aria-labelledby="hero-label" className="py-2">
@@ -67,6 +68,6 @@ export default function DashboardPage() {
           />
         </section>
       </div>
-    </div>
+    </FadeIn>
   )
 }
