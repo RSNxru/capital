@@ -7,6 +7,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: '/budgets', label: 'Presupuestos' },
   { href: '/goals', label: 'Metas' },
   { href: '/security/mfa', label: 'Seguridad' },
+  { href: '/settings', label: 'Configuración' },
 ]
 
 export function isActive(pathname: string, href: string): boolean {
