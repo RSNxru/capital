@@ -1,11 +1,7 @@
-import { EmptyState } from '@/components/states/EmptyState'
+import { listAccounts } from '@/lib/finance/accounts'
+import { AccountsView } from './accounts-view'
 
-export default function Page() {
-  return (
-    <EmptyState
-      headingAs="h1"
-      title="Aún no hay cuentas"
-      message="Agrega tu primera cuenta para ver tus saldos en un solo lugar."
-    />
-  )
+export default async function Page() {
+  const accounts = await listAccounts({ includeArchived: true })
+  return <AccountsView accounts={accounts} />
 }

@@ -12,3 +12,18 @@ export {
   type MonthFlow,
   type MovementKind,
 } from './ledger'
+export {
+  listAccounts,
+  createAccount,
+  updateAccount,
+  archiveAccount,
+  unarchiveAccount,
+  deleteAccount,
+  AccountError,
+  ACCOUNT_TYPES,
+  ACCOUNT_TYPE_LABELS,
+  type Account,
+  type AccountType,
+  type CreateAccountInput,
+  type UpdateAccountPatch,
+} from './accounts'
