@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { deleteMovement, editMovement, recordExpense, recordIncome } from '@/lib/finance/transactions'
+import { recordTransfer } from '@/lib/finance/transfers'
 import { LedgerError } from '@/lib/finance/ledger'
 
 export type MovementActionState = { ok: true } | { ok: false; error: string; fieldErrors?: Record<string, string> }
@@ -25,6 +26,7 @@ function ledgerMessage(e: LedgerError): string {
   if (m.includes('account not found')) return 'La cuenta no existe.'
   if (m.includes('transaction not found') || m.includes('El movimiento no existe')) return 'El movimiento no existe.'
   if (m.includes('only income/expense')) return 'Solo se pueden editar ingresos y gastos.'
+  if (m.includes('transfer needs two different')) return 'La cuenta de origen y la de destino deben ser distintas.'
   if (m.includes('description too long')) return 'La descripción admite hasta 200 caracteres.'
   if (m.includes('amount')) return 'El importe debe ser un entero mayor que cero.'
   if (m.includes('idempotency')) return 'Este movimiento ya se registró con otros datos. Recarga la página.'
@@ -69,6 +71,21 @@ export async function recordMovementAction(p: MovementPayload): Promise<Movement
       idempotencyKey: p.idempotencyKey,
     }),
   )
+}
+
+export type TransferPayload = {
+  fromAccountId: string
+  toAccountId: string
+  amountClp: number
+  occurredAt: string
+  description: string | null
+  idempotencyKey?: string
+}
+
+export async function recordTransferAction(p: TransferPayload): Promise<MovementActionState> {
+  // Defensa en el servidor además de la validación del formulario y del RPC.
+  if (p.fromAccountId === p.toAccountId) return { ok: false, error: 'La cuenta de origen y la de destino deben ser distintas.' }
+  return run(() => recordTransfer(p))
 }
 
 export async function editMovementAction(id: string, p: MovementPayload): Promise<MovementActionState> {

@@ -1,6 +1,7 @@
 import { listAccounts } from '@/lib/finance/accounts'
 import { listCategories } from '@/lib/finance/categories'
 import { listMovements } from '@/lib/finance/ledger'
+import { transferLabel } from '@/lib/finance/transfer-direction'
 import { MovementsView, type MovementItem } from './movements-view'
 
 type SP = Record<string, string | string[] | undefined>
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<SP>
       categoryId: r.categoryId,
       categoryName: r.categoryName,
       accountId: entry?.accountId ?? null,
-      accountName: r.kind === 'transfer' ? [...r.entries].sort((a, b) => a.amountClp - b.amountClp).map((e) => e.accountName ?? '—').join(' → ') : (entry?.accountName ?? null),
+      accountName: r.kind === 'transfer' ? transferLabel(r.entries) : (entry?.accountName ?? null),
       signedClp: r.kind === 'transfer' ? r.amountClp : (entry?.amountClp ?? 0),
     }
   })

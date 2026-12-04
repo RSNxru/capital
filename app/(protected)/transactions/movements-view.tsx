@@ -6,6 +6,7 @@ import { z } from 'zod'
 import { MoneyAmount } from '@/components/finance/MoneyAmount'
 import { EmptyState } from '@/components/states/EmptyState'
 import Link from 'next/link'
+import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { DataTable } from '@/components/ui/data-table'
@@ -13,7 +14,7 @@ import { Field, Form, SubmitButton } from '@/components/ui/form'
 import { Select } from '@/components/ui/select'
 import { parseCLP } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import { deleteMovementAction, editMovementAction, recordMovementAction, type MovementActionState } from './actions'
+import { deleteMovementAction, editMovementAction, recordMovementAction, recordTransferAction, type MovementActionState } from './actions'
 
 export type MovementItem = {
   id: string
@@ -29,9 +30,9 @@ export type MovementItem = {
 type AccountOpt = { id: string; name: string; archived: boolean }
 type CategoryOpt = { id: string; name: string; kind: 'income' | 'expense' }
 type Filters = { month?: string; categoryId?: string; accountId?: string }
-type Kind = 'income' | 'expense'
+type Kind = 'income' | 'expense' | 'transfer'
 
-const KIND_LABEL: Record<Kind, string> = { income: 'Ingreso', expense: 'Gasto' }
+const KIND_LABEL: Record<Kind, string> = { income: 'Ingreso', expense: 'Gasto', transfer: 'Transferencia' }
 
 function formatDate(iso: string) {
   const [y, m, d] = iso.split('-')
@@ -57,29 +58,45 @@ function MovementForm({
   const [serverError, setServerError] = React.useState<string | null>(null)
   // Clave de idempotencia por formulario: un doble envío no duplica el movimiento.
   const [idem] = React.useState(() => `ui-${crypto.randomUUID()}`)
+  const isTransfer = kind === 'transfer'
+  // Espejo de origen/destino para deshabilitar en cada lista la cuenta elegida en la otra.
+  const [fromValue, setFromValue] = React.useState('')
+  const [toValue, setToValue] = React.useState('')
   const kindCats = React.useMemo(() => categories.filter((c) => c.kind === kind), [categories, kind])
   const usable = accounts.filter((a) => !a.archived || a.id === movement?.accountId)
 
   const schema = React.useMemo(
     () =>
-      z.object({
-        account: z.string().min(1, 'Elige una cuenta'),
-        // La categoría es opcional; si quedó una del otro tipo (al cambiar Ingreso/Gasto) se descarta.
-        category: z.string().transform((v) => (kindCats.some((c) => c.id === v) ? v : null)),
-        amount: z.string().transform((s, ctx) => {
-          try {
-            const n = parseCLP(s)
-            if (n <= 0) throw new Error('nonpositive')
-            return n
-          } catch {
-            ctx.addIssue({ code: 'custom', message: 'Importe inválido: usa pesos enteros mayores que cero, por ejemplo 15000 o 15.000' })
-            return z.NEVER
+      z
+        .object({
+          account: z.string(),
+          from: z.string(),
+          to: z.string(),
+          // La categoría es opcional; si quedó una del otro tipo (al cambiar Ingreso/Gasto) se descarta.
+          category: z.string().transform((v) => (kindCats.some((c) => c.id === v) ? v : null)),
+          amount: z.string().transform((s, ctx) => {
+            try {
+              const n = parseCLP(s)
+              if (n <= 0) throw new Error('nonpositive')
+              return n
+            } catch {
+              ctx.addIssue({ code: 'custom', message: 'Importe inválido: usa pesos enteros mayores que cero, por ejemplo 15000 o 15.000' })
+              return z.NEVER
+            }
+          }),
+          date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Elige una fecha válida'),
+          description: z.string().trim().max(200, 'La descripción admite hasta 200 caracteres'),
+        })
+        .superRefine((v, ctx) => {
+          if (!isTransfer) {
+            if (!v.account) ctx.addIssue({ code: 'custom', path: ['account'], message: 'Elige una cuenta' })
+            return
           }
+          if (!v.from) ctx.addIssue({ code: 'custom', path: ['from'], message: 'Elige la cuenta de origen' })
+          if (!v.to) ctx.addIssue({ code: 'custom', path: ['to'], message: 'Elige la cuenta de destino' })
+          else if (v.from && v.from === v.to) ctx.addIssue({ code: 'custom', path: ['to'], message: 'La cuenta de destino debe ser distinta de la de origen' })
         }),
-        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Elige una fecha válida'),
-        description: z.string().trim().max(200, 'La descripción admite hasta 200 caracteres'),
-      }),
-    [kindCats],
+    [kindCats, isTransfer],
   )
 
   return (
@@ -88,6 +105,8 @@ function MovementForm({
       aria-label={movement ? 'Editar movimiento' : 'Nuevo movimiento'}
       initialValues={{
         account: movement?.accountId ?? '',
+        from: '',
+        to: '',
         category: movement?.categoryId ?? '',
         amount: movement ? String(Math.abs(movement.signedClp)) : '',
         date: movement?.occurredAt ?? today,
@@ -95,6 +114,19 @@ function MovementForm({
       }}
       onSubmit={async (d) => {
         setServerError(null)
+        if (kind === 'transfer') {
+          const t = await recordTransferAction({
+            fromAccountId: d.from,
+            toAccountId: d.to,
+            amountClp: d.amount,
+            occurredAt: d.date,
+            description: d.description === '' ? null : d.description,
+            idempotencyKey: idem,
+          })
+          if (t.ok) onDone()
+          else setServerError(t.error)
+          return
+        }
         const payload = {
           kind,
           accountId: d.account,
@@ -111,7 +143,7 @@ function MovementForm({
       }}
     >
       <div role="group" aria-label="Tipo de movimiento" className="inline-flex gap-1 rounded-interactive bg-surface-alt p-1">
-        {(['expense', 'income'] as const).map((k) => (
+        {(movement ? (['expense', 'income'] as const) : (['expense', 'income', 'transfer'] as const)).map((k) => (
           <button
             key={k}
             type="button"
@@ -128,33 +160,80 @@ function MovementForm({
         ))}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field name="account" label="Cuenta" required>
-          {(control) => (
-            <Select {...(control as React.ComponentProps<'select'>)}>
-              <option value="" disabled>
-                Elige una cuenta
-              </option>
-              {usable.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                  {a.archived ? ' (archivada)' : ''}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
-        <Field name="category" label={`Categoría de ${kind === 'income' ? 'ingreso' : 'gasto'}`}>
-          {(control) => (
-            <Select {...(control as React.ComponentProps<'select'>)} value={kindCats.some((c) => c.id === control.value) ? control.value : ''}>
-              <option value="">Sin categoría</option>
-              {kindCats.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          )}
-        </Field>
+        {isTransfer ? (
+          <>
+            <Field name="from" label="Cuenta origen" required>
+              {(control) => (
+                <Select
+                  {...(control as React.ComponentProps<'select'>)}
+                  onChange={(e) => {
+                    control.onChange(e)
+                    setFromValue(e.target.value)
+                  }}
+                >
+                  <option value="" disabled>
+                    Elige la cuenta de origen
+                  </option>
+                  {usable.map((a) => (
+                    <option key={a.id} value={a.id} disabled={a.id === toValue}>
+                      {a.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field name="to" label="Cuenta destino" required>
+              {(control) => (
+                <Select
+                  {...(control as React.ComponentProps<'select'>)}
+                  onChange={(e) => {
+                    control.onChange(e)
+                    setToValue(e.target.value)
+                  }}
+                >
+                  <option value="" disabled>
+                    Elige la cuenta de destino
+                  </option>
+                  {usable.map((a) => (
+                    <option key={a.id} value={a.id} disabled={a.id === fromValue}>
+                      {a.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field name="account" label="Cuenta" required>
+              {(control) => (
+                <Select {...(control as React.ComponentProps<'select'>)}>
+                  <option value="" disabled>
+                    Elige una cuenta
+                  </option>
+                  {usable.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                      {a.archived ? ' (archivada)' : ''}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field name="category" label={`Categoría de ${kind === 'income' ? 'ingreso' : 'gasto'}`}>
+              {(control) => (
+                <Select {...(control as React.ComponentProps<'select'>)} value={kindCats.some((c) => c.id === control.value) ? control.value : ''}>
+                  <option value="">Sin categoría</option>
+                  {kindCats.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </>
+        )}
         <Field name="amount" label="Importe (CLP)" required inputProps={{ inputMode: 'text', autoComplete: 'off', placeholder: 'Ej.: 15.000' }} />
         <Field name="date" label="Fecha" required inputProps={{ type: 'date' }} />
       </div>
@@ -208,7 +287,11 @@ export function MovementsView({
   const filtered = Boolean(filters.month || filters.categoryId || filters.accountId)
 
   async function remove(m: MovementItem) {
-    if (!window.confirm('¿Eliminar este movimiento definitivamente? El saldo de la cuenta se ajustará y no se puede deshacer.')) return
+    const ask =
+      m.kind === 'transfer'
+        ? '¿Eliminar esta transferencia definitivamente? El saldo de ambas cuentas se ajustará y no se puede deshacer.'
+        : '¿Eliminar este movimiento definitivamente? El saldo de la cuenta se ajustará y no se puede deshacer.'
+    if (!window.confirm(ask)) return
     setPendingId(m.id)
     setMessage(null)
     const r = await deleteMovementAction(m.id)
@@ -220,7 +303,12 @@ export function MovementsView({
     () => [
       { accessorKey: 'occurredAt', header: 'Fecha', cell: ({ getValue }) => formatDate(getValue<string>()) },
       { accessorKey: 'description', header: 'Descripción', cell: ({ row }) => row.original.description || (row.original.kind === 'transfer' ? 'Transferencia' : '—') },
-      { accessorKey: 'categoryName', header: 'Categoría', cell: ({ getValue }) => getValue<string | null>() ?? '—' },
+      {
+        accessorKey: 'categoryName',
+        header: 'Categoría',
+        cell: ({ row, getValue }) =>
+          row.original.kind === 'transfer' ? <Badge variant="outline">Interna</Badge> : (getValue<string | null>() ?? '—'),
+      },
       { accessorKey: 'accountName', header: 'Cuenta', cell: ({ getValue }) => getValue<string | null>() ?? '—' },
       {
         accessorKey: 'signedClp',
@@ -234,13 +322,15 @@ export function MovementsView({
         enableSorting: false,
         cell: ({ row }) => {
           const m = row.original
-          if (m.kind === 'transfer') return null
           const label = m.description || `${KIND_LABEL[m.kind]} del ${formatDate(m.occurredAt)}`
           return (
             <div className="flex justify-end gap-2">
-              <Button size="compact" variant="outline" disabled={pendingId === m.id} onClick={() => setMode(m.id)}>
-                Editar<span className="sr-only"> {label}</span>
-              </Button>
+              {/* Las transferencias no se editan: se eliminan y se vuelven a registrar. */}
+              {m.kind !== 'transfer' && (
+                <Button size="compact" variant="outline" disabled={pendingId === m.id} onClick={() => setMode(m.id)}>
+                  Editar<span className="sr-only"> {label}</span>
+                </Button>
+              )}
               <Button size="compact" variant="outline" disabled={pendingId === m.id} onClick={() => remove(m)}>
                 Eliminar<span className="sr-only"> {label}</span>
               </Button>
@@ -337,7 +427,7 @@ export function MovementsView({
           <EmptyState
             headingAs="h2"
             title="Aún no hay movimientos"
-            message="Registra tu primer ingreso o gasto para empezar a ver cómo se mueve tu dinero."
+            message="Registra tu primer ingreso, gasto o transferencia para empezar a ver cómo se mueve tu dinero."
             action={mode === 'idle' ? <Button onClick={() => setMode('new')}>Registrar el primero</Button> : undefined}
           />
         )

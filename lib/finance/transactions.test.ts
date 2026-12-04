@@ -167,4 +167,37 @@ suite('Movimientos: editar/eliminar (en vivo)', () => {
     expect(await bal(B)).toBe(b1 - 40_000)
     await expect(deleteMovement(m.id)).rejects.toThrow(/no existe/)
   })
+
+  test('transferencia: marcada interna con dirección origen→destino, fuera de ingresos/gastos; eliminarla revierte ambos saldos', async () => {
+    holder.client = aal2
+    const { recordTransfer, deleteMovement } = await import('./index')
+    const { listMovements, monthlyFlow, netWorth } = await import('./ledger')
+    const { transferLabel, transferDirection } = await import('./transfer-direction')
+    const flow0 = await monthlyFlow({ from: '2026-07', to: '2026-07' })
+    const nw0 = await netWorth()
+    const [a0, b0] = [await bal(A), await bal(B)]
+    const t = await recordTransfer({ amountClp: 15_000, fromAccountId: A, toAccountId: B, occurredAt: '2026-07-10', description: 'ahorro', idempotencyKey: idem() })
+    expect(await bal(A)).toBe(a0 - 15_000)
+    expect(await bal(B)).toBe(b0 + 15_000)
+    expect(await netWorth()).toBe(nw0)
+    expect(await monthlyFlow({ from: '2026-07', to: '2026-07' })).toEqual(flow0)
+
+    const [row] = await listMovements({ month: '2026-07' })
+    expect(row.kind).toBe('transfer')
+    expect(row.categoryName).toBeNull()
+    expect(transferDirection(row.entries)).toEqual({ from: 'Cuenta A', to: 'Cuenta B' })
+    expect(transferLabel(row.entries)).toBe('Cuenta A → Cuenta B')
+    // Lista filtrada por una cuenta: solo se ve una pata; la otra se marca como "otra cuenta".
+    expect(transferLabel((await listMovements({ month: '2026-07', accountId: B }))[0].entries)).toBe('otra cuenta → Cuenta B')
+    expect(transferLabel((await listMovements({ month: '2026-07', accountId: A }))[0].entries)).toBe('Cuenta A → otra cuenta')
+
+    // origen = destino: rechazado (servicio y RPC), nada cambia
+    await expect(recordTransfer({ amountClp: 1, fromAccountId: A, toAccountId: A, occurredAt: '2026-07-10' })).rejects.toThrow()
+    expect(await bal(A)).toBe(a0 - 15_000)
+
+    await deleteMovement(t.id)
+    expect(await bal(A)).toBe(a0)
+    expect(await bal(B)).toBe(b0)
+    expect(await listMovements({ month: '2026-07' })).toHaveLength(0)
+  })
 })
