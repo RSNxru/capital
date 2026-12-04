@@ -22,11 +22,11 @@ function formatDate(iso: string) {
   return `${d}-${m}-${y}`
 }
 
-function MonthDelta({ stat }: { stat: MonthStat }) {
+function MonthDelta({ stat, spending = false }: { stat: MonthStat; spending?: boolean }) {
   if (stat.deltaPct === null) return <span className="text-mid">Sin mes anterior para comparar</span>
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
-      <DeltaIndicator value={stat.deltaPct} suffix="%" />
+      <DeltaIndicator value={stat.deltaPct} suffix="%" className={spending ? 'text-ink' : undefined} />
       <span className="text-mid">vs mes anterior</span>
     </span>
   )
@@ -74,7 +74,7 @@ export function DashboardView({ model }: { model: DashboardModel }) {
           <StatBlock
             label="Gastos del mes"
             value={hasMovements ? <MoneyAmount pesos={model.expense.amountClp} /> : <NoValue />}
-            delta={hasMovements ? <MonthDelta stat={model.expense} /> : <span className="text-mid">Sin datos aún</span>}
+            delta={hasMovements ? <MonthDelta stat={model.expense} spending /> : <span className="text-mid">Sin datos aún</span>}
           />
         </Card>
       </section>

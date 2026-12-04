@@ -91,6 +91,26 @@ describe('Dashboard', () => {
     expect(rows[2].textContent).toContain('Interna')
     expect(rows[1].textContent).toContain('menos')
   })
+  it('solo una transferencia: sin flujo real, estados vacíos en gráfico y tarjetas', () => {
+    const m = buildDashboardModel({
+      netWorthClp: 100, accountCount: 2, accountsBalanceClp: 100,
+      flows: [{ month: '2026-12', incomeClp: 0, expenseClp: 0 }],
+      recent: [{ id: 't', kind: 'transfer', occurredAt: '2026-12-01', description: null, categoryName: null, amountClp: 50 }],
+    })
+    expect(m.hasMovements).toBe(false)
+    render(<DashboardView model={m} />)
+    expect(screen.getByText('Aún no hay movimientos para graficar')).toBeTruthy()
+    expect(screen.getAllByTestId('recent-movement')).toHaveLength(1)
+  })
+  it('gastos: una baja del gasto no se pinta en ember', () => {
+    const m = buildDashboardModel({
+      netWorthClp: 1, accountCount: 1, accountsBalanceClp: 1,
+      flows: [{ month: '2026-11', incomeClp: 100, expenseClp: 100 }, { month: '2026-12', incomeClp: 100, expenseClp: 50 }],
+      recent: [],
+    })
+    render(<DashboardView model={m} />)
+    expect(screen.getByTestId('stat-gastos').querySelector('.text-ember')).toBeNull()
+  })
   it('loading renders skeletons', () => {
     const { container } = render(<DashboardLoading />)
     expect(screen.getAllByRole('status').length).toBe(4)

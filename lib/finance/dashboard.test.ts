@@ -123,4 +123,17 @@ suite('Panel con datos reales (en vivo)', () => {
     expect(m.recent.map((r) => r.kind).sort()).toEqual(['expense', 'expense', 'income', 'transfer'])
     expect(m.recent.find((r) => r.description === 'Super')!.signedClp).toBe(-20_000)
   })
+
+  test('cuenta archivada con saldo: patrimonio == total de Cuentas y excluye el archivado', async () => {
+    holder.client = aal2
+    const { data, error } = await admin.from('accounts').insert({ owner_id: ownerId, name: 'Archivada', type: 'savings', opening_balance_clp: 777_000 }).select('id').single()
+    expect(error).toBeNull()
+    const { loadDashboard } = await import('./dashboard')
+    const before = await loadDashboard(new Date('2026-12-04T15:00:00Z'))
+    const { archiveAccount } = await import('./accounts')
+    await archiveAccount(data!.id as string)
+    const after = await loadDashboard(new Date('2026-12-04T15:00:00Z'))
+    expect(after.netWorthClp).toBe(after.accounts.totalClp)
+    expect(after.netWorthClp).toBe(before.netWorthClp - 777_000)
+  })
 })

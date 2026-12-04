@@ -176,10 +176,10 @@ export async function monthlyFlow(range: { from: string; to: string }): Promise<
   return [...byMonth.values()]
 }
 
-/** Patrimonio neto: Σ accounts.balance_clp del dueño. Las transferencias no lo alteran. */
+/** Patrimonio neto: Σ accounts.balance_clp de las cuentas ACTIVAS del dueño (coincide con el panel de Cuentas). Las transferencias no lo alteran. */
 export async function netWorth(): Promise<number> {
   const supabase = await createServerClient()
-  const { data, error } = await supabase.from('accounts').select('balance_clp')
+  const { data, error } = await supabase.from('accounts').select('balance_clp').is('archived_at', null)
   if (error) rpcFailure(error)
   return (data ?? []).reduce((s, a) => s + Number(a.balance_clp), 0)
 }

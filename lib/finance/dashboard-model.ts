@@ -31,6 +31,7 @@ export interface MonthStat {
 }
 export interface DashboardModel {
   hasAccounts: boolean
+  /** Hay ingresos/gastos reales (una transferencia sola no cuenta como flujo). */
   hasMovements: boolean
   netWorthClp: number
   accounts: { count: number; totalClp: number }
@@ -70,7 +71,7 @@ function pct(cur: number, prev: number | undefined): number | null {
 export function buildDashboardModel(i: DashboardInput): DashboardModel {
   const cur = i.flows[i.flows.length - 1]
   const prev = i.flows.length > 1 ? i.flows[i.flows.length - 2] : undefined
-  const hasMovements = i.recent.length > 0 || i.flows.some((f) => f.incomeClp > 0 || f.expenseClp > 0)
+  const hasMovements = i.recent.some((r) => r.kind !== 'transfer') || i.flows.some((f) => f.incomeClp > 0 || f.expenseClp > 0)
   return {
     hasAccounts: i.accountCount > 0 || i.netWorthClp !== 0,
     hasMovements,
