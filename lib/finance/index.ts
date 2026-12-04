@@ -1,4 +1,4 @@
-export { recordIncome, recordExpense, type MovementInput } from './transactions'
+export { recordIncome, recordExpense, editMovement, deleteMovement, type MovementInput, type EditMovementInput } from './transactions'
 export { recordTransfer, type TransferInput } from './transfers'
 export {
   listMovements,
