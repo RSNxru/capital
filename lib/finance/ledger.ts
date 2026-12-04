@@ -100,7 +100,8 @@ export interface MovementRow extends Movement {
   entries: MovementEntry[]
 }
 
-/** Movimientos del dueño (RLS), más recientes primero, con nombres de categoría y cuenta. */
+/** Nota: con `accountId` cada movimiento trae SOLO la pata de esa cuenta (en una transferencia, su propia entry).
+ *  Movimientos del dueño (RLS), más recientes primero, con nombres de categoría y cuenta. */
 export async function listMovements(filter: MovementFilter = {}): Promise<MovementRow[]> {
   const f = filterSchema.parse(filter)
   const supabase = await createServerClient()
@@ -153,12 +154,7 @@ export async function monthlyFlow(range: { from: string; to: string }): Promise<
   const r = rangeSchema.parse(range)
   const { start, endExclusive } = monthBounds(r.from, r.to)
   const supabase = await createServerClient()
-  const { data, error } = await supabase
-    .from('transactions')
-    .select('kind, occurred_at, amount_clp')
-    .in('kind', ['income', 'expense'])
-    .gte('occurred_at', start)
-    .lt('occurred_at', endExclusive)
+  const { data, error } = await supabase.rpc('monthly_flow', { p_from: start, p_to: endExclusive })
   if (error) rpcFailure(error)
 
   const byMonth = new Map<string, MonthFlow>()
@@ -171,11 +167,10 @@ export async function monthlyFlow(range: { from: string; to: string }): Promise<
     else m += 1
   }
   for (const row of data ?? []) {
-    const flow = byMonth.get(String(row.occurred_at).slice(0, 7))
+    const flow = byMonth.get(String(row.month).slice(0, 7))
     if (!flow) continue
-    const amt = Number(row.amount_clp)
-    if (row.kind === 'income') flow.incomeClp += amt
-    else flow.expenseClp += amt
+    flow.incomeClp = Number(row.income_clp)
+    flow.expenseClp = Number(row.expense_clp)
     flow.netClp = flow.incomeClp - flow.expenseClp
   }
   return [...byMonth.values()]

@@ -208,4 +208,58 @@ suite('Servicios de dinero (en vivo)', () => {
     const { data } = await admin.from('transactions').select('id').eq('amount_clp', 900).eq('owner_id', ownerId)
     expect(data).toHaveLength(0)
   })
+
+  test('idempotencia: misma clave con payload distinto o de otro tipo -> 23505', async () => {
+    holder.client = aal2
+    const { recordIncome, recordExpense, recordTransfer } = await import('./index')
+    const k = idem()
+    await recordExpense({ amountClp: 100, accountId: A, categoryId: cat, occurredAt: '2026-11-22', idempotencyKey: k })
+    const bad = (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ code: '23505', message: expect.stringMatching(/different payload/) })
+    await bad(recordExpense({ amountClp: 101, accountId: A, categoryId: cat, occurredAt: '2026-11-22', idempotencyKey: k }))
+    await bad(recordExpense({ amountClp: 100, accountId: B, categoryId: cat, occurredAt: '2026-11-22', idempotencyKey: k }))
+    await bad(recordExpense({ amountClp: 100, accountId: A, categoryId: cat, occurredAt: '2026-11-23', idempotencyKey: k }))
+    await bad(recordExpense({ amountClp: 100, accountId: A, categoryId: null, occurredAt: '2026-11-22', idempotencyKey: k }))
+    await bad(recordIncome({ amountClp: 100, accountId: A, occurredAt: '2026-11-22', idempotencyKey: k }))
+    await bad(recordTransfer({ amountClp: 100, fromAccountId: A, toAccountId: B, occurredAt: '2026-11-22', idempotencyKey: k }))
+    const kt = idem()
+    await recordTransfer({ amountClp: 100, fromAccountId: A, toAccountId: B, occurredAt: '2026-11-22', idempotencyKey: kt })
+    await bad(recordExpense({ amountClp: 100, accountId: A, occurredAt: '2026-11-22', idempotencyKey: kt }))
+    await bad(recordTransfer({ amountClp: 100, fromAccountId: B, toAccountId: A, occurredAt: '2026-11-22', idempotencyKey: kt }))
+    expect(await count(k)).toBe(1)
+    expect(await count(kt)).toBe(1)
+  })
+
+  test('la categoría debe coincidir con el tipo del movimiento', async () => {
+    holder.client = aal2
+    const { recordIncome, recordExpense } = await import('./index')
+    await expect(recordIncome({ amountClp: 10, accountId: A, categoryId: cat, occurredAt: '2026-11-01' })).rejects.toThrow(/does not match/)
+    const ic = await admin.from('categories').insert({ owner_id: ownerId, name: 'Sueldo', kind: 'income' }).select('id').single()
+    await expect(recordExpense({ amountClp: 10, accountId: A, categoryId: ic.data!.id, occurredAt: '2026-11-01' })).rejects.toThrow(/does not match/)
+    await expect(recordIncome({ amountClp: 10, accountId: A, categoryId: ic.data!.id, occurredAt: '2026-11-01' })).resolves.toBeTruthy()
+  })
+
+  test('monthlyFlow agrega en SQL: >1000 movimientos no se truncan', async () => {
+    holder.client = aal2
+    const { monthlyFlow } = await import('./ledger')
+    const N = 1_100
+    for (let i = 0; i < N; i += 55) {
+      const rs = await Promise.all(
+        Array.from({ length: Math.min(55, N - i) }, () =>
+          aal2.rpc('record_movement', { p_kind: 'income', p_amount_clp: 3, p_account_id: B, p_category_id: null, p_occurred_at: '2025-03-15', p_description: null, p_idempotency_key: null }),
+        ),
+      )
+      for (const r of rs) expect(r.error).toBeNull()
+    }
+    const f = await monthlyFlow({ from: '2025-03', to: '2025-03' })
+    expect(f).toEqual([{ month: '2025-03', incomeClp: N * 3, expenseClp: 0, netClp: N * 3 }])
+  }, 60_000)
+
+  test('listMovements({accountId}) devuelve solo la pata de esa cuenta en una transferencia', async () => {
+    holder.client = aal2
+    const { listMovements } = await import('./ledger')
+    const rows = await listMovements({ accountId: B, month: '2026-11' })
+    const tr = rows.find((m) => m.kind === 'transfer')!
+    expect(tr.entries).toHaveLength(1)
+    expect(tr.entries[0].accountId).toBe(B)
+  })
 })

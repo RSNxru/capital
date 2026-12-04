@@ -74,7 +74,7 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
             p_occurred_at: '2026-12-01', p_description: `t-${kind}`, p_idempotency_key: null,
           })
         : await user.rpc('record_movement', {
-            p_kind: kind, p_amount_clp: amount, p_account_id: lines[0][0], p_category_id: catId,
+            p_kind: kind, p_amount_clp: amount, p_account_id: lines[0][0], p_category_id: kind === 'expense' ? catId : null,
             p_occurred_at: '2026-12-01', p_description: `t-${kind}`, p_idempotency_key: null,
           })
     expect(r.error).toBeNull()
@@ -189,10 +189,11 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
     await invariant()
   })
 
-  test('IDOR: entry hacia cuenta de otro dueño es rechazada', async () => {
+  test('IDOR: entry hacia cuenta de otro dueño rechazada por la FK compuesta (no por la forma)', async () => {
     const txId = await post('income', 1, [[A, 1]])
     const ent = await user.from('entries').insert({ transaction_id: txId, account_id: otherAcc, amount_clp: 1 })
-    expect(ent.error).not.toBeNull()
+    expect(ent.error?.code).toBe('23503') // violación de FK (id, owner_id), inmediata; el trigger de forma es diferido
+    expect(ent.error?.message).not.toMatch(/ledger:/)
   })
 
   test('importe de transacción <= 0 rechazado', async () => {
@@ -204,11 +205,13 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
 
   test('AAL1: INSERT en transactions y entries denegado por RLS', async () => {
     const tx = await aal1.from('transactions').insert({ kind: 'income', occurred_at: '2026-12-01', amount_clp: 100 })
-    expect(tx.error).not.toBeNull()
+    expect(tx.error?.code).toBe('42501')
+    expect(tx.error?.message).toMatch(/row-level security/)
     const txId = await post('income', 100, [[A, 100]])
     const before = await bal(A)
     const ent = await aal1.from('entries').insert({ transaction_id: txId, account_id: A, amount_clp: 100 })
-    expect(ent.error).not.toBeNull()
+    expect(ent.error?.code).toBe('42501')
+    expect(ent.error?.message).toMatch(/row-level security/)
     expect(await bal(A)).toBe(before)
   })
 
@@ -255,6 +258,16 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
       expect(r.error?.message).toMatch(/ledger:/)
     }
     await invariant()
+  })
+
+  test('transfer con category_id y descripción >200 rechazados por CHECK', async () => {
+    const r = await user.from('transactions').insert({ kind: 'transfer', occurred_at: '2026-12-01', amount_clp: 5, category_id: catId })
+    expect(r.error?.code).toBe('23514')
+    expect(r.error?.message).toMatch(/transfer_no_category/)
+    const d = await user.from('transactions').insert({ kind: 'income', occurred_at: '2026-12-01', amount_clp: 5, description: 'x'.repeat(201) })
+    expect(d.error?.message).toMatch(/description_len/)
+    const big = await user.rpc('record_movement', { p_kind: 'income', p_amount_clp: 9007199254740992, p_account_id: A, p_category_id: null, p_occurred_at: '2026-12-01', p_description: null, p_idempotency_key: null })
+    expect(big.error).not.toBeNull()
   })
 
   test('anon: sin acceso a transactions/entries', async () => {
