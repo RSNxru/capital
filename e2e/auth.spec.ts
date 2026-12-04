@@ -122,7 +122,7 @@ test.describe('flujo del dueño (Supabase local real)', () => {
     await page.getByLabel('Código de 6 dígitos').fill(totpNow(secret))
     await page.getByRole('button', { name: 'Verificar' }).click()
     await expect(page.getByTestId('dashboard')).toBeVisible()
-    await page.context().addCookies([{ name: 'capital_last_activity', value: '1.forged', url: 'http://localhost:3000' }])
+    await page.context().addCookies([{ name: 'capital_last_activity', value: '1.forged', url: `http://localhost:${process.env.E2E_PORT ?? '3000'}` }])
     await page.goto('/')
     await expect(page).toHaveURL(/\/login\?expired=1/)
   })

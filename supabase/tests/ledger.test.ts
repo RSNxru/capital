@@ -227,6 +227,77 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
     expect(data).toHaveLength(1)
   })
 
+  test('AAL1: DELETE de una TRANSFER rechazado y ambos saldos intactos', async () => {
+    const txId = await post('transfer', 700, [[A, -700], [B, 700]])
+    const [a0, b0] = [await bal(A), await bal(B)]
+    const d1 = await aal1.from('transactions').delete().eq('id', txId).select()
+    expect(d1.data ?? []).toHaveLength(0)
+    const d2 = await aal1.from('entries').delete().eq('transaction_id', txId).select()
+    expect(d2.data ?? []).toHaveLength(0)
+    expect(await bal(A)).toBe(a0)
+    expect(await bal(B)).toBe(b0)
+    const { data } = await admin.from('entries').select('id').eq('transaction_id', txId)
+    expect(data).toHaveLength(2)
+    await invariant()
+  })
+
+  test('AAL1: UPDATE de transactions/entries denegado y nada cambia', async () => {
+    const txId = await post('income', 900, [[A, 900]])
+    const before = await bal(A)
+    const u1 = await aal1.from('transactions').update({ description: 'hack' }).eq('id', txId).select()
+    expect(u1.error !== null || (u1.data ?? []).length === 0).toBe(true)
+    const u2 = await aal1.from('entries').update({ amount_clp: 1 }).eq('transaction_id', txId).select()
+    expect(u2.error !== null || (u2.data ?? []).length === 0).toBe(true)
+    const { data: tx } = await admin.from('transactions').select('description, amount_clp').eq('id', txId).single()
+    expect(tx!.description).toBe('t-income')
+    expect(Number(tx!.amount_clp)).toBe(900)
+    expect(await bal(A)).toBe(before)
+    await invariant()
+  })
+
+  test('cross-owner: otro dueño (AAL2) no ve, edita ni borra transactions/entries ajenas', async () => {
+    const txId = await post('income', 1_100, [[A, 1_100]])
+    const before = await bal(A)
+    // Sesión de OTRO dueño elevada a AAL2 de verdad: solo RLS por owner_id puede frenarla.
+    const email = `ledger-x-${crypto.randomUUID()}@test.local`
+    const password = `pw-${crypto.randomUUID()}`
+    const { error: ce } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+    expect(ce).toBeNull()
+    const x = createClient(url!, anonKey!, opts)
+    expect((await x.auth.signInWithPassword({ email, password })).error).toBeNull()
+    const enroll = await x.auth.mfa.enroll({ factorType: 'totp' })
+    const ch = await x.auth.mfa.challenge({ factorId: enroll.data!.id })
+    expect((await x.auth.mfa.verify({ factorId: enroll.data!.id, challengeId: ch.data!.id, code: totpNow(enroll.data!.totp.secret) })).error).toBeNull()
+    try {
+      for (const t of ['transactions', 'entries']) {
+        const col = t === 'transactions' ? 'id' : 'transaction_id'
+        const sel = await x.from(t).select('*').eq(col, txId)
+        expect(sel.data ?? []).toHaveLength(0)
+      }
+      const up = await x.from('transactions').update({ description: 'hack' }).eq('id', txId).select()
+      expect(up.data ?? []).toHaveLength(0)
+      const upe = await x.from('entries').update({ amount_clp: 5 }).eq('transaction_id', txId).select()
+      expect(upe.data ?? []).toHaveLength(0)
+      const de = await x.from('transactions').delete().eq('id', txId).select()
+      expect(de.data ?? []).toHaveLength(0)
+      const ins = await x.from('entries').insert({ transaction_id: txId, account_id: A, amount_clp: 1 })
+      expect(ins.error).not.toBeNull()
+      const rpc = await x.rpc('record_movement', {
+        p_kind: 'income', p_amount_clp: 1, p_account_id: A, p_category_id: null,
+        p_occurred_at: '2026-12-01', p_description: null, p_idempotency_key: null,
+      })
+      expect(rpc.error).not.toBeNull()
+    } finally {
+      const { data: list } = await admin.auth.admin.listUsers()
+      const me = list?.users.find((u) => u.email === email)
+      if (me) await admin.auth.admin.deleteUser(me.id)
+    }
+    const { data } = await admin.from('transactions').select('description').eq('id', txId).single()
+    expect(data!.description).toBe('t-income')
+    expect(await bal(A)).toBe(before)
+    await invariant()
+  })
+
   test('escritura directa malformada: transaction sin entries rechazada al commit', async () => {
     for (const kind of ['income', 'expense', 'transfer']) {
       const r = await user.from('transactions').insert({ kind, occurred_at: '2026-12-01', amount_clp: 500 })

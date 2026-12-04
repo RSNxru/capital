@@ -106,14 +106,17 @@ suite('Movimientos: editar/eliminar (en vivo)', () => {
     const { recordIncome, recordExpense } = await import('./index')
     const { listMovements } = await import('./ledger')
     const a0 = await bal(A)
-    await recordIncome({ amountClp: 500_000, accountId: A, categoryId: incCat, occurredAt: '2026-09-05', description: 'Sueldo', idempotencyKey: idem() })
-    await recordExpense({ amountClp: 20_000, accountId: A, categoryId: cat, occurredAt: '2026-09-06', description: 'Super', idempotencyKey: idem() })
+    const inc = await recordIncome({ amountClp: 500_000, accountId: A, categoryId: incCat, occurredAt: '2026-09-05', description: 'Sueldo', idempotencyKey: idem() })
+    const exp = await recordExpense({ amountClp: 20_000, accountId: A, categoryId: cat, occurredAt: '2026-09-06', description: 'Super', idempotencyKey: idem() })
     expect(await bal(A)).toBe(a0 + 480_000)
-    const sep = await listMovements({ month: '2026-09' })
+    // Robusto: se filtra por id de transacción, sin asumir que no hay otras filas en el mes.
+    const ours = new Set([inc.id, exp.id])
+    const only = (rows: Awaited<ReturnType<typeof listMovements>>) => rows.filter((m) => ours.has(m.id))
+    const sep = only(await listMovements({ month: '2026-09' }))
     expect(sep.map((m) => m.description)).toEqual(['Super', 'Sueldo'])
     expect(sep.map((m) => m.entries[0].amountClp)).toEqual([-20_000, 500_000])
-    expect(await listMovements({ month: '2026-09', categoryId: incCat })).toHaveLength(1)
-    expect(await listMovements({ month: '2026-09', accountId: B })).toHaveLength(0)
+    expect(only(await listMovements({ month: '2026-09', categoryId: incCat })).map((m) => m.id)).toEqual([inc.id])
+    expect(only(await listMovements({ month: '2026-09', accountId: B }))).toHaveLength(0)
   })
 
   test('editMovement cambia monto y cuenta; los saldos siguen; la clave idempotente se conserva', async () => {
@@ -182,14 +185,15 @@ suite('Movimientos: editar/eliminar (en vivo)', () => {
     expect(await netWorth()).toBe(nw0)
     expect(await monthlyFlow({ from: '2026-07', to: '2026-07' })).toEqual(flow0)
 
-    const [row] = await listMovements({ month: '2026-07' })
+    const mine = (rows: Awaited<ReturnType<typeof listMovements>>) => rows.filter((m) => m.id === t.id)
+    const [row] = mine(await listMovements({ month: '2026-07' }))
     expect(row.kind).toBe('transfer')
     expect(row.categoryName).toBeNull()
     expect(transferDirection(row.entries)).toEqual({ from: 'Cuenta A', to: 'Cuenta B' })
     expect(transferLabel(row.entries)).toBe('Cuenta A → Cuenta B')
     // Lista filtrada por una cuenta: solo se ve una pata; la otra se marca como "otra cuenta".
-    expect(transferLabel((await listMovements({ month: '2026-07', accountId: B }))[0].entries)).toBe('otra cuenta → Cuenta B')
-    expect(transferLabel((await listMovements({ month: '2026-07', accountId: A }))[0].entries)).toBe('Cuenta A → otra cuenta')
+    expect(transferLabel(mine(await listMovements({ month: '2026-07', accountId: B }))[0].entries)).toBe('otra cuenta → Cuenta B')
+    expect(transferLabel(mine(await listMovements({ month: '2026-07', accountId: A }))[0].entries)).toBe('Cuenta A → otra cuenta')
 
     // origen = destino: rechazado (servicio y RPC), nada cambia
     await expect(recordTransfer({ amountClp: 1, fromAccountId: A, toAccountId: A, occurredAt: '2026-07-10' })).rejects.toThrow()
@@ -198,6 +202,6 @@ suite('Movimientos: editar/eliminar (en vivo)', () => {
     await deleteMovement(t.id)
     expect(await bal(A)).toBe(a0)
     expect(await bal(B)).toBe(b0)
-    expect(await listMovements({ month: '2026-07' })).toHaveLength(0)
+    expect(mine(await listMovements({ month: '2026-07' }))).toHaveLength(0)
   })
 })
