@@ -59,6 +59,8 @@ function toCategory(r: Row): Category {
   }
 }
 
+// 23505 es un respaldo: no hay índice único de nombre y la siembra es check-then-insert, así que una
+// siembra concurrente es un riesgo aceptado (un solo dueño). Se mantiene el mapeo por si se agrega el índice.
 const PG_MESSAGES: Record<string, string> = {
   '23505': 'Ya existe una categoría con esos datos.',
   '23503': 'No se puede completar: la categoría tiene movimientos asociados.',
@@ -106,7 +108,7 @@ export async function updateCategory(id: string, patch: UpdateCategoryPatch): Pr
   const v = patchSchema.parse(patch)
   const update: Record<string, unknown> = {}
   if (v.name !== undefined) update.name = v.name
-  if ('monthlyBudgetClp' in patch) update.monthly_budget_clp = v.monthlyBudgetClp ?? null
+  if (patch.monthlyBudgetClp !== undefined) update.monthly_budget_clp = v.monthlyBudgetClp ?? null
   if (Object.keys(update).length === 0) throw new CategoryError('No hay cambios que guardar')
   const supabase = await createServerClient()
   const { data, error } = await supabase.from('categories').update(update).eq('id', categoryId).select(COLUMNS).maybeSingle()

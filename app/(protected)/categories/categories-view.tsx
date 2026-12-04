@@ -83,6 +83,7 @@ function CategoryForm({ category, onDone, onCancel }: { category?: CategoryView;
       >
         {nameField}
         {budgetField}
+        <p className="text-body text-mid">El tipo ({CATEGORY_KIND_LABELS[category.kind]}) no se puede cambiar después de crear la categoría.</p>
         {tail}
       </Form>
     )
