@@ -3,6 +3,7 @@ export type NavItem = { href: string; label: string }
 export const NAV_ITEMS: NavItem[] = [
   { href: '/', label: 'Resumen' },
   { href: '/accounts', label: 'Cuentas' },
+  { href: '/categories', label: 'Categorías' },
   { href: '/transactions', label: 'Movimientos' },
   { href: '/budgets', label: 'Presupuestos' },
   { href: '/goals', label: 'Metas' },

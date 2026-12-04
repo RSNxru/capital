@@ -27,3 +27,18 @@ export {
   type CreateAccountInput,
   type UpdateAccountPatch,
 } from './accounts'
+export {
+  listCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  seedDefaultCategories,
+  CategoryError,
+  CATEGORY_KINDS,
+  CATEGORY_KIND_LABELS,
+  DEFAULT_CATEGORIES,
+  type Category,
+  type CategoryKind,
+  type CreateCategoryInput,
+  type UpdateCategoryPatch,
+} from './categories'
