@@ -16,6 +16,8 @@ export type BarChartCardProps = {
   xKey: string
   /** Key of the numeric value (whole pesos unless `money={false}`). */
   yKey: string
+  /** Optional extra series drawn beside `yKey` (e.g. income vs expense). Tones map to café tokens. */
+  extraSeries?: { key: string; label: string; tone?: 'ink' | 'mid' | 'ember' }[]
   /** Series label shown in the tooltip. */
   seriesLabel?: string
   money?: boolean
@@ -23,7 +25,7 @@ export type BarChartCardProps = {
   className?: string
 }
 
-export function BarChartCard({ title, description, data, xKey, yKey, seriesLabel, money = true, height = 240, className }: BarChartCardProps) {
+export function BarChartCard({ title, description, data, xKey, yKey, extraSeries, seriesLabel, money = true, height = 240, className }: BarChartCardProps) {
   const ref = React.useRef<HTMLDivElement>(null)
   const t = useChartTokens(ref)
   const animate = !usePrefersReducedMotion()
@@ -41,9 +43,22 @@ export function BarChartCard({ title, description, data, xKey, yKey, seriesLabel
             <YAxis tick={tick} tickLine={false} axisLine={false} width={72} tickFormatter={(v) => (money ? formatCLP(Number(v)) : String(v))} />
             <Tooltip cursor={{ fill: t.surfaceAlt }} content={<ChartTooltip money={money} />} />
             <Bar isAnimationActive={animate} dataKey={yKey} name={seriesLabel ?? yKey} fill={t.primary} radius={[6, 6, 0, 0]} />
+            {extraSeries?.map((s) => (
+              <Bar key={s.key} isAnimationActive={animate} dataKey={s.key} name={s.label} fill={t[s.tone === 'ember' ? 'ember' : s.tone === 'mid' ? 'mid' : 'inkSoft']} radius={[6, 6, 0, 0]} />
+            ))}
           </BarChart>
         </ResponsiveContainer>
       </div>
+      {extraSeries?.length ? (
+        <ul className="mt-3 flex flex-wrap gap-4 text-caption text-mid">
+          {[{ key: yKey, label: seriesLabel ?? yKey, color: t.primary }, ...extraSeries.map((s) => ({ key: s.key, label: s.label, color: t[s.tone === 'ember' ? 'ember' : s.tone === 'mid' ? 'mid' : 'inkSoft'] }))].map((s) => (
+            <li key={s.key} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="inline-block size-2.5 rounded-sm" style={{ background: s.color }} />
+              {s.label}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </Card>
   )
 }
