@@ -122,7 +122,7 @@ function AccountForm({
     <Form
       schema={createSchema}
       aria-label="Nueva cuenta"
-      initialValues={{ name: '', type: 'checking', institution: '', opening: '' }}
+      initialValues={{ name: '', type: '', institution: '', opening: '' }}
       onSubmit={async (d) => {
         setServerError(null)
         settle(

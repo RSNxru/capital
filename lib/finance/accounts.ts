@@ -85,8 +85,17 @@ function toAccount(r: Row): Account {
   }
 }
 
+const PG_MESSAGES: Record<string, string> = {
+  '23505': 'Ya existe una cuenta con esos datos.',
+  '23503': 'No se puede completar: la cuenta tiene movimientos asociados.',
+  '23514': 'Alguno de los datos no es válido.',
+  '22001': 'Alguno de los textos es demasiado largo.',
+  '42501': 'No tienes permiso para realizar esta operación.',
+}
+
+/** Nunca expone mensajes crudos de la base (en inglés / nombres de constraints) a la UI. */
 function fail(error: { message: string; code?: string }): never {
-  throw new AccountError(error.message, error.code)
+  throw new AccountError(PG_MESSAGES[error.code ?? ''] ?? 'No se pudo completar la operación.', error.code)
 }
 
 /** Cuentas del dueño (RLS), por nombre. Excluye archivadas salvo `includeArchived`. */
@@ -102,8 +111,8 @@ export async function listAccounts(opts: { includeArchived?: boolean } = {}): Pr
 
 /** Crea una cuenta con saldo inicial; el saldo vigente lo calcula la base. */
 export async function createAccount(input: CreateAccountInput): Promise<Account> {
-  const v = createSchema.parse(input)
   await requireAAL2()
+  const v = createSchema.parse(input)
   const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('accounts')
@@ -116,9 +125,9 @@ export async function createAccount(input: CreateAccountInput): Promise<Account>
 
 /** Edita nombre/tipo/institución. NO el saldo. */
 export async function updateAccount(id: string, patch: UpdateAccountPatch): Promise<Account> {
+  await requireAAL2()
   const accountId = idSchema.parse(id)
   const v = patchSchema.parse(patch)
-  await requireAAL2()
   const update: Record<string, unknown> = {}
   if (v.name !== undefined) update.name = v.name
   if (v.type !== undefined) update.type = v.type
@@ -132,8 +141,8 @@ export async function updateAccount(id: string, patch: UpdateAccountPatch): Prom
 }
 
 async function setArchived(id: string, archived: boolean): Promise<Account> {
-  const accountId = idSchema.parse(id)
   await requireAAL2()
+  const accountId = idSchema.parse(id)
   const supabase = await createServerClient()
   const { data, error } = await supabase
     .from('accounts')
@@ -151,8 +160,8 @@ export const unarchiveAccount = (id: string) => setArchived(id, false)
 
 /** Borrado definitivo SOLO si la cuenta no tiene movimientos; si no, hay que archivarla. */
 export async function deleteAccount(id: string): Promise<void> {
-  const accountId = idSchema.parse(id)
   await requireAAL2()
+  const accountId = idSchema.parse(id)
   const supabase = await createServerClient()
   const blocked = new AccountError('No se puede eliminar una cuenta con movimientos. Archívala para ocultarla.', 'HAS_ENTRIES')
   const { count, error: cErr } = await supabase.from('entries').select('id', { count: 'exact', head: true }).eq('account_id', accountId)

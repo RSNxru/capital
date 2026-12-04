@@ -4,8 +4,8 @@ import { describe, expect, test, beforeAll, afterAll, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
 
-// `current` = cliente cuyo JWT usan los servicios (AAL2 o AAL1). requireAAL2 se neutraliza:
-// la prueba de AAL1 demuestra que la BASE rechaza aunque la guarda de la app se omita.
+// `holder.client` = cliente (JWT AAL2) que usan los servicios. requireAAL2 se neutraliza aquí:
+// estas pruebas cubren el servicio y la base, no la guarda (que se prueba en lib/auth).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const holder: { client: SupabaseClient<any> | null } = { client: null }
 vi.mock('@/lib/db/client', () => ({ createServerClient: async () => holder.client }))
