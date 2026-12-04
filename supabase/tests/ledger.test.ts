@@ -65,16 +65,20 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
     return Number(data!.balance_clp)
   }
 
+  // Escritura legítima: RPC atómica (transaction + entries en un solo commit).
   async function post(kind: 'income' | 'expense' | 'transfer', amount: number, lines: [string, number][]) {
-    const tx = await user
-      .from('transactions')
-      .insert({ kind, occurred_at: '2026-12-01', amount_clp: amount, description: `t-${kind}`, category_id: kind === 'transfer' ? null : catId })
-      .select('id')
-      .single()
-    expect(tx.error).toBeNull()
-    const ent = await user.from('entries').insert(lines.map(([account_id, amount_clp]) => ({ transaction_id: tx.data!.id, account_id, amount_clp })))
-    expect(ent.error).toBeNull()
-    return tx.data!.id as string
+    const r =
+      kind === 'transfer'
+        ? await user.rpc('record_transfer', {
+            p_amount_clp: amount, p_from_account_id: lines[0][0], p_to_account_id: lines[1][0],
+            p_occurred_at: '2026-12-01', p_description: `t-${kind}`, p_idempotency_key: null,
+          })
+        : await user.rpc('record_movement', {
+            p_kind: kind, p_amount_clp: amount, p_account_id: lines[0][0], p_category_id: catId,
+            p_occurred_at: '2026-12-01', p_description: `t-${kind}`, p_idempotency_key: null,
+          })
+    expect(r.error).toBeNull()
+    return r.data.id as string
   }
 
   beforeAll(async () => {
@@ -158,15 +162,15 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
     await invariant()
   })
 
-  test('UPDATE de entry (monto y cuenta) y DELETE mantienen el invariante', async () => {
+  test('UPDATE de entry (cuenta) y DELETE mantienen el invariante', async () => {
     const txId = await post('expense', 5_000, [[A, -5_000]])
     const a0 = await bal(A)
     const b0 = await bal(B)
     const { data: e } = await user.from('entries').select('id').eq('transaction_id', txId).single()
-    const mv = await user.from('entries').update({ account_id: B, amount_clp: -7_000 }).eq('id', e!.id).select()
+    const mv = await user.from('entries').update({ account_id: B }).eq('id', e!.id).select()
     expect(mv.error).toBeNull()
     expect(await bal(A)).toBe(a0 + 5_000)
-    expect(await bal(B)).toBe(b0 - 7_000)
+    expect(await bal(B)).toBe(b0 - 5_000)
     await invariant()
     const del = await user.from('transactions').delete().eq('id', txId).select()
     expect(del.error).toBeNull() // cascada a entries
@@ -186,9 +190,8 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
   })
 
   test('IDOR: entry hacia cuenta de otro dueño es rechazada', async () => {
-    const tx = await user.from('transactions').insert({ kind: 'income', occurred_at: '2026-12-01', amount_clp: 1 }).select('id').single()
-    expect(tx.error).toBeNull()
-    const ent = await user.from('entries').insert({ transaction_id: tx.data!.id, account_id: otherAcc, amount_clp: 1 })
+    const txId = await post('income', 1, [[A, 1]])
+    const ent = await user.from('entries').insert({ transaction_id: txId, account_id: otherAcc, amount_clp: 1 })
     expect(ent.error).not.toBeNull()
   })
 
@@ -202,13 +205,56 @@ suite('Ledger: saldos por trigger + RLS AAL2', () => {
   test('AAL1: INSERT en transactions y entries denegado por RLS', async () => {
     const tx = await aal1.from('transactions').insert({ kind: 'income', occurred_at: '2026-12-01', amount_clp: 100 })
     expect(tx.error).not.toBeNull()
-    // Una transacción AAL2 válida para probar que entries también se niega en AAL1.
-    const ok = await user.from('transactions').insert({ kind: 'income', occurred_at: '2026-12-01', amount_clp: 100 }).select('id').single()
-    expect(ok.error).toBeNull()
+    const txId = await post('income', 100, [[A, 100]])
     const before = await bal(A)
-    const ent = await aal1.from('entries').insert({ transaction_id: ok.data!.id, account_id: A, amount_clp: 100 })
+    const ent = await aal1.from('entries').insert({ transaction_id: txId, account_id: A, amount_clp: 100 })
     expect(ent.error).not.toBeNull()
     expect(await bal(A)).toBe(before)
+  })
+
+  test('AAL1: DELETE de transactions/entries denegado (reauth-for-delete)', async () => {
+    const txId = await post('expense', 300, [[A, -300]])
+    const before = await bal(A)
+    const d1 = await aal1.from('transactions').delete().eq('id', txId).select()
+    expect(d1.data ?? []).toHaveLength(0)
+    const d2 = await aal1.from('entries').delete().eq('transaction_id', txId).select()
+    expect(d2.data ?? []).toHaveLength(0)
+    expect(await bal(A)).toBe(before)
+    const { data } = await admin.from('transactions').select('id').eq('id', txId)
+    expect(data).toHaveLength(1)
+  })
+
+  test('escritura directa malformada: transaction sin entries rechazada al commit', async () => {
+    for (const kind of ['income', 'expense', 'transfer']) {
+      const r = await user.from('transactions').insert({ kind, occurred_at: '2026-12-01', amount_clp: 500 })
+      expect(r.error).not.toBeNull()
+      expect(r.error!.message).toMatch(/ledger:/)
+    }
+  })
+
+  test('escritura directa malformada: transfer con 3ª entry / suma != 0 rechazada', async () => {
+    const txId = await post('transfer', 1_000, [[A, -1_000], [B, 1_000]])
+    const before = await bal(A)
+    const extra = await user.from('entries').insert({ transaction_id: txId, account_id: A, amount_clp: 7 })
+    expect(extra.error?.message).toMatch(/ledger:/)
+    const { data: ents } = await user.from('entries').select('id, amount_clp').eq('transaction_id', txId)
+    const plus = ents!.find((e) => Number(e.amount_clp) > 0)!
+    const upd = await user.from('entries').update({ amount_clp: 999 }).eq('id', plus.id)
+    expect(upd.error?.message).toMatch(/ledger:/)
+    const del = await user.from('entries').delete().eq('id', plus.id) // deja 1 sola entry
+    expect(del.error?.message).toMatch(/ledger:/)
+    expect(await bal(A)).toBe(before)
+    await invariant()
+  })
+
+  test('escritura directa malformada: income con signo/monto erróneo o entry 0 rechazada', async () => {
+    const txId = await post('income', 2_000, [[A, 2_000]])
+    const { data: e } = await user.from('entries').select('id').eq('transaction_id', txId).single()
+    for (const amount_clp of [-2_000, 1_999, 0]) {
+      const r = await user.from('entries').update({ amount_clp }).eq('id', e!.id)
+      expect(r.error?.message).toMatch(/ledger:/)
+    }
+    await invariant()
   })
 
   test('anon: sin acceso a transactions/entries', async () => {
